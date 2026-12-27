@@ -4,37 +4,10 @@ These devices have bundled templates and have been verified against real hardwar
 
 `hidstatus list` discovers any HID interface, but readings are decoded only for devices with a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently, so don't assume a match.
 
-## CyberPower CP1500PFCLCDa
-
-| | |
-| --- | --- |
-| Type | UPS |
-| USB VID:PID | `0x0764:0x0601` |
-| HID usage page | Power Device `0x84` (132) |
-| Template | [`cyberpower-cp1500pfclcda.json`](../templates/cyberpower-cp1500pfclcda.json) |
-
-Verified capabilities:
-
-- Battery charge and runtime
-- AC power, charging, battery-full and below-capacity flags
-- Input and output voltage
-- Load percentage
-- Nominal watts and measured output watts
-
-## Elgato Stream Deck MK.2
-
-| | |
-| --- | --- |
-| Type | Stream Deck |
-| USB VID:PID | `0x0FD9:0x0080` |
-| HID usage page | Consumer `0x0C` (12), usage 1 |
-| Template | [`elgato-stream-deck-mk2.json`](../templates/elgato-stream-deck-mk2.json) |
-
-Verified capabilities:
-
-- Key layout (3 × 5) and key image size (72 × 72 px)
-- Display size (480 × 272 px)
-- Configured sleep timeout (disabled during testing)
+| Brand | Type | Model | Identifiers (VID:PID) | Template | Notes |
+| --- | --- | --- | --- | --- | --- |
+| CyberPower | UPS | CP1500PFCLCDa | `0x0764:0x0601` | [`cyberpower-cp1500pfclcda.json`](../templates/cyberpower-cp1500pfclcda.json) | Power Device usage page `0x84`. Verified: battery charge and runtime; AC power, charging, battery-full and below-capacity flags; input and output voltage; load percentage; nominal and measured output watts. |
+| Elgato | Stream Deck | Stream Deck MK.2 | `0x0FD9:0x0080` | [`elgato-stream-deck-mk2.json`](../templates/elgato-stream-deck-mk2.json) | Consumer usage page `0x0C`, usage 1. Verified: key layout (3 × 5) and key image size (72 × 72 px); display size (480 × 272 px); configured sleep timeout (disabled during testing). |
 
 ## Add a device
 
