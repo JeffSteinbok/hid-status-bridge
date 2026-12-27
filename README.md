@@ -69,8 +69,11 @@ An empty array means no interface matched a template. Check `/devices` and follo
 | Model | USB VID:PID | HID usage page | Tested on | Verified readings |
 | --- | --- | --- | --- | --- |
 | CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Windows | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
+| Elgato Stream Deck MK.2 ([template](https://github.com/JeffSteinbok/hid-status-bridge/blob/a461e259bb39c7ec9e7df3d3264987efff987818/templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | [Windows (PR #5)](https://github.com/JeffSteinbok/hid-status-bridge/pull/5) | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
 
-`hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Verify the [mapped readings](docs/mapping.md#cyberpower-cp1500pfclcda) against your device display before relying on them.
+Stream Deck support requires a build that includes [PR #5](https://github.com/JeffSteinbok/hid-status-bridge/pull/5). Check its merge status for availability on `main`. The bridge does not read key presses or detect whether the display is asleep.
+
+`hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Check the [mapping](docs/mapping.md) against your device display, settings or specifications before relying on the readings.
 
 For another model, [request support or report a match](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) and follow the [contribution instructions](CONTRIBUTING.md) for sharing sanitized evidence.
 
