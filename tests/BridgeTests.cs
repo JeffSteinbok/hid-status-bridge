@@ -111,6 +111,33 @@ public sealed class BridgeTests : IDisposable
     public void InvalidEndpointsFailClosed(string address, string port) =>
         Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(null, address, port, _ => null));
 
+    private sealed class FixturePlatform(Device device) : IHidPlatform, IHidInterface
+    {
+        public Device Info => device;
+        public IEnumerable<IHidInterface> Discover() => [this];
+        public byte[] ReadFeature(byte id) => id == 8 ? [8, 70, 60, 0] : throw new IOException("private-path");
+    }
+
+    [Fact]
+    public async Task LoopbackRoutesExposeMetadataAndStatusButNotDiagnostics()
+    {
+        using var log = new BridgeLog(temp.FullName);
+        await using var app = Rest.Build(new(IPAddress.Loopback, 0), new FixturePlatform(ups),
+            new Catalog(bundled, null), log, null);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
+        var devices = JsonNode.Parse(await client.GetStringAsync("/devices"))!;
+        Assert.Equal(8, devices[0]!["featureIds"]![0]!.GetValue<int>());
+        var body = await client.GetStringAsync("/status");
+        Assert.DoesNotContain("private-path", body);
+        var status = JsonNode.Parse(body)![0]!;
+        Documents.Validate("status", status);
+        Assert.Equal(70, status["attributes"]!["batteryPercent"]!.GetValue<int>());
+        using var response = await client.GetAsync("/dump");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await app.StopAsync();
+    }
+
     [Fact]
     public void LogsRotateAndNeverSerializeExceptionDetails()
     {

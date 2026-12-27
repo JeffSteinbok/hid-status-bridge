@@ -9,8 +9,10 @@ public sealed class WindowsPlatform : IHidPlatform
     public static void ConfigureService(IServiceCollection services) =>
         services.AddWindowsService(options => options.ServiceName = "HidStatusBridge");
 
+    // HidSharp enumeration order changes between processes, even without hotplug.
     public IEnumerable<IHidInterface> Discover() =>
-        DeviceList.Local.GetHidDevices().Select((device, index) => new WindowsInterface(device, index));
+        DeviceList.Local.GetHidDevices().OrderBy(device => device.DevicePath, StringComparer.Ordinal)
+            .Select((device, index) => new WindowsInterface(device, index));
 
     private sealed class WindowsInterface(HidDevice device, int index) : IHidInterface
     {

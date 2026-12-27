@@ -15,7 +15,7 @@ USB device  ->  Windows HID adapter  ->  JSON template  ->  GET /status
 
 ## Quickstart
 
-Use Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10). In PowerShell:
+Use Windows and the [.NET 10 SDK](https://learn.microsoft.com/en-us/dotnet/core/install/windows). In PowerShell:
 
 ```powershell
 git clone https://github.com/JeffSteinbok/hid-status-bridge.git

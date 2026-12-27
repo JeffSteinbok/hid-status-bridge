@@ -62,7 +62,9 @@ try
                 throw new InvalidDataException(usage);
         var options = ServerOptions.Resolve(flags.GetValueOrDefault("--config"), flags.GetValueOrDefault("--bind"),
             flags.GetValueOrDefault("--port"), Environment.GetEnvironmentVariable);
-        await Rest.Run(options, platform, catalog, log, OperatingSystem.IsWindows() ? WindowsPlatform.ConfigureService : null);
+        await using var app = Rest.Build(options, platform, catalog, log,
+            OperatingSystem.IsWindows() ? WindowsPlatform.ConfigureService : null);
+        await app.RunAsync();
         return 0;
     }
     throw new InvalidDataException(usage);

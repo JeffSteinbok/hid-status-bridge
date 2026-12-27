@@ -9,7 +9,7 @@ namespace HidStatusBridge;
 
 public static class Rest
 {
-    public static async Task Run(ServerOptions options, IHidPlatform platform, Catalog catalog,
+    public static WebApplication Build(ServerOptions options, IHidPlatform platform, Catalog catalog,
         BridgeLog log, Action<IServiceCollection>? configureService)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
@@ -21,7 +21,7 @@ public static class Rest
         builder.Logging.ClearProviders();
         builder.Services.AddRouting();
         builder.WebHost.UseKestrelCore().ConfigureKestrel(server => server.Listen(options.BindAddress, options.Port));
-        await using var app = builder.Build();
+        var app = builder.Build();
         app.UseExceptionHandler(handler => handler.Run(context =>
         {
             var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()!.Error;
@@ -45,6 +45,6 @@ public static class Rest
         });
         app.Lifetime.ApplicationStarted.Register(() =>
             log.Started(options.Port, IPAddress.IsLoopback(options.BindAddress)));
-        await app.RunAsync();
+        return app;
     }
 }
