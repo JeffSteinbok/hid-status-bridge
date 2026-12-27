@@ -10,6 +10,9 @@ public record ServerOptions(IPAddress BindAddress, int Port, string? TemplateDir
 {
     public IReadOnlyList<string> DeviceIds { get; init; } = [];
 
+    // Extra DNS names accepted in the Host header. IP literals and localhost are always accepted.
+    public IReadOnlyList<string> AllowedHosts { get; init; } = [];
+
     private static JsonNode Read(string file)
     {
         var text = File.ReadAllText(file);
@@ -67,7 +70,9 @@ public record ServerOptions(IPAddress BindAddress, int Port, string? TemplateDir
             throw new InvalidDataException("templateDirectory must point to an existing directory.");
         return new(ParseAddress(address), value, templates)
         {
-            DeviceIds = config?["deviceIds"]?.Deserialize<string[]>() ?? []
+            DeviceIds = config?["deviceIds"]?.Deserialize<string[]>() ?? [],
+            AllowedHosts = (server?["allowedHosts"]?.Deserialize<string[]>() ?? [])
+                .Select(h => h.Trim().TrimEnd('.').ToLowerInvariant()).Distinct().ToArray()
         };
     }
 }

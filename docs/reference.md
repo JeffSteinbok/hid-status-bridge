@@ -41,11 +41,14 @@ Pass `--config` explicitly. `.json`, `.yml` and `.yaml` follow the same [configu
 | `deviceIds` | none | none | `[]` |
 | `server.bindAddress` | `HIDSTATUS_SERVER_BINDADDRESS` | `--bind` | `127.0.0.1` |
 | `server.port` | `HIDSTATUS_SERVER_PORT` | `--port` | `8765` |
+| `server.allowedHosts` | none | none | `[]` |
 | `templateDirectory` | `HIDSTATUS_TEMPLATEDIRECTORY` | `--templates` | Per-user templates |
 
 To use a separate local catalog, add `templateDirectory: ./local` alongside `server` in YAML. The directory must exist. Relative paths in the file resolve beside that file. CLI and environment paths resolve from the working directory. This replaces the user layer for `serve` and `choices`. Bundled mappings remain available. Use `validate ./local` to check your files. Standalone `dump` uses the default user layer.
 
 CLI overrides environment, then file, then defaults. Use an IP literal (not a hostname or URL) and an integer port from 1 to 65535. For example, `hidstatus serve --config bridge.yaml --bind ::1 --port 9123` listens on IPv6 loopback. Wildcards like `0.0.0.0` expose device inventory and status to other machines; use loopback behind an authenticated reverse proxy instead.
+
+**Host header check:** The server answers `421 Misdirected Request` unless the request's `Host` is an IP literal, `localhost`, or a name listed in `server.allowedHosts` (names only, no port or scheme, case-insensitive). This blocks DNS rebinding from web pages. If a client such as Home Assistant reaches the bridge by a DNS name, for example `http://bridge.example:8765`, add it: `"server": { "allowedHosts": ["bridge.example"] }`.
 
 For hidden startup under your own account, see [Windows sign-in launcher](windows-launcher.md).
 
