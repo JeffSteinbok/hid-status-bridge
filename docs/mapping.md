@@ -5,7 +5,7 @@
 3. To inspect **one** additional numeric byte locally, use `hidstatus dump 2 8 --offset 1`. This can reveal sensitive content; do not sample string, serial or identity reports. Never post the capture. Compare readings at two known states using the display or manual. Do not interrupt power to critical equipment.
 4. Start with the [bundled templates](../templates). Create `%APPDATA%\HidStatusBridge\templates` and save your own `.json` file there. Nothing writes to this directory automatically. Run `hidstatus validate "$env:APPDATA\HidStatusBridge\templates"` and [select the device](reference.md#select-devices) before restarting the host.
 
-The directory is `HidStatusBridge/templates` beneath .NET's `ApplicationData` folder. A user entry replaces the **whole** matching bundled entry by `(vid, pid, usagePage)`; duplicates in one layer fail. Do not mix different devices sharing that tuple. `validate` with no argument checks the shipped catalog, not user overrides.
+The directory is `HidStatusBridge/templates` beneath .NET's `ApplicationData` folder, or `templates` directly under an absolute `HIDSTATUS_HOME` when that variable is set. A user entry replaces the **whole** matching bundled entry by `(vid, pid, usagePage)`; duplicates in one layer fail. Do not mix different devices sharing that tuple. `validate` with no argument checks the shipped catalog, not user overrides.
 
 ## Format
 
