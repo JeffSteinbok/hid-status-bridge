@@ -11,7 +11,7 @@ public static class Rest
 {
     public static WebApplication Build(ServerOptions options, IHidPlatform platform, Catalog catalog,
         BridgeLog log, Action<IServiceCollection>? configureService,
-        string? identityDirectory = null, TimeProvider? clock = null)
+        string? identityDirectory = null, TimeProvider? clock = null, Action? scanTimeout = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -58,6 +58,7 @@ public static class Rest
             }
             try
             {
+                using var watchdog = scanTimeout == null ? null : new ScanWatchdog(clock, scanTimeout);
                 var start = clock.GetUtcNow();
                 var selected = DeviceSelection.Select(platform, catalog, identity.Value, allowed);
                 return view switch
@@ -79,4 +80,24 @@ public static class Rest
     }
 
     private enum View { Inventory, Status, Snapshot }
+
+    // A queued timer callback must never terminate a later scan.
+    private sealed class ScanWatchdog : IDisposable
+    {
+        private readonly ITimer timer;
+        private Action? timeout;
+
+        public ScanWatchdog(TimeProvider clock, Action onTimeout)
+        {
+            timeout = onTimeout;
+            timer = clock.CreateTimer(_ => Interlocked.Exchange(ref timeout, null)?.Invoke(),
+                null, TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+        }
+
+        public void Dispose()
+        {
+            Interlocked.Exchange(ref timeout, null);
+            timer.Dispose();
+        }
+    }
 }

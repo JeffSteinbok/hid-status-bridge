@@ -11,7 +11,7 @@
 | `/status` | Array of [normalized status objects](../schemas/status.schema.json), one per selected interface. No match gives `[]`. |
 | `/v1/snapshot` | [Versioned discovery and readings](snapshot.md) for one shared Home Assistant poll. |
 
-Each status contains `vendor`, `model`, `vid`, `pid`, a dictionary of numeric or boolean `attributes`, and the names of `unavailable` fields. Missing, short or mismatched reports do **not** become zero readings. See the [full example](../fixtures/status.json). Model names come from the template, not a device identity check. On this legacy route, multiple identical units have no persistent identifier or guaranteed ordering.
+Each status contains `vendor`, `model`, `vid`, `pid`, a dictionary of numeric or boolean `attributes`, and the names of `unavailable` fields. Missing, short or mismatched reports do **not** become zero readings. Model names come from the template, not a device identity check. On this legacy route, multiple identical units have no persistent identifier or guaranteed ordering.
 
 Reads are synchronous hardware queries on demand. Avoid tight polling; start with one request every 30 seconds. A concurrent status request can return 429; back off and retry. A failed discovery can return 500. There is no report-writing, raw report endpoint, authentication or built-in TLS.
 
@@ -47,6 +47,8 @@ To use a separate local catalog, add `templateDirectory: ./local` alongside `ser
 
 CLI overrides environment, then file, then defaults. Use an IP literal (not a hostname or URL) and an integer port from 1 to 65535. For example, `hidstatus serve --config bridge.yaml --bind ::1 --port 9123` listens on IPv6 loopback. Wildcards like `0.0.0.0` expose device inventory and status to other machines; use loopback behind an authenticated reverse proxy instead.
 
+For hidden startup under your own account, see [Windows sign-in launcher](windows-launcher.md).
+
 ## Windows service
 
 First verify `serve` interactively. Place the published folder and config in a stable, administrator-controlled location. In an elevated PowerShell session in that folder, with `bridge.yaml` alongside the executable:
@@ -63,4 +65,4 @@ Use a dedicated account with service logon rights, read access to the installati
 
 ## Logs and privacy
 
-Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Keep configuration, logs and captures out of Git. Use only synthetic observations in public fixtures.
+Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Keep configuration, logs and captures out of Git. Use only synthetic observations in public examples.

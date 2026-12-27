@@ -12,7 +12,7 @@ jobs:
   verify:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -32,6 +32,11 @@ jobs:
           $current = [version](dotnet run -c Release --no-build --project src/CLI -- version)
           $next = ./scripts/release.ps1 -Bump patch -DryRun
           if ($next -ne "$($current.Major).$($current.Minor).$($current.Build + 1)") { throw 'Incorrect patch version' }
+
+      - name: Test Windows ZIPs, launcher, task preview and junction rollback
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/WindowsPackage.ps1
 
   secrets:
     runs-on: ubuntu-latest

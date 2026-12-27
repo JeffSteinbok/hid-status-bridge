@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using HidStatusBridge;
 
@@ -6,7 +8,8 @@ const string usage = """
     hidstatus choices [--config <file>]
     hidstatus validate [template-directory]
     hidstatus dump <interface-index> <decimal-feature-id> [--offset <payload-index>]
-    hidstatus serve [--config <file>] [--bind <ip>] [--port <number>] [--templates <directory>]
+    hidstatus check-config --config <file>
+    hidstatus serve [--wait-for-address] [--watchdog] [--config <file>] [--bind <ip>] [--port <number>] [--templates <directory>]
     hidstatus version
     Dump reads one feature. Only mapped bytes and the optional single offset are visible.
     """;
@@ -32,6 +35,14 @@ try
         var count = new Catalog(args.Length == 2 ? args[1] : bundled, null).Templates.Count();
         if (count == 0) throw new InvalidDataException("No JSON templates found.");
         Console.WriteLine($"Validated {count} templates.");
+        return 0;
+    }
+
+    if (args is ["check-config", "--config", _])
+    {
+        var settings = ServerOptions.Resolve(args[2], null, null, Environment.GetEnvironmentVariable);
+        _ = new Catalog(bundled, settings.TemplateDirectory ?? Documents.User("templates"));
+        Console.WriteLine($"Valid configuration. Selected IDs: {settings.DeviceIds.Count}.");
         return 0;
     }
 
@@ -74,15 +85,28 @@ try
     if (args[0] == "serve")
     {
         var flags = new Dictionary<string, string>();
-        for (int i = 1; i < args.Length; i += 2)
-            if (args[i] is not ("--config" or "--bind" or "--port" or "--templates") || i + 1 == args.Length
-                || !flags.TryAdd(args[i], args[i + 1]))
+        for (int i = 1; i < args.Length; i++)
+        {
+            var key = args[i];
+            if (key is "--wait-for-address" or "--watchdog")
+            {
+                if (!flags.TryAdd(key, "")) throw new InvalidDataException(usage);
+            }
+            else if (key is not ("--config" or "--bind" or "--port" or "--templates") || ++i >= args.Length
+                || !flags.TryAdd(key, args[i]))
                 throw new InvalidDataException(usage);
+        }
         var options = ServerOptions.Resolve(flags.GetValueOrDefault("--config"), flags.GetValueOrDefault("--bind"),
             flags.GetValueOrDefault("--port"), Environment.GetEnvironmentVariable, flags.GetValueOrDefault("--templates"));
         var catalog = new Catalog(bundled, options.TemplateDirectory ?? Documents.User("templates"));
+        if (flags.ContainsKey("--wait-for-address")) await WaitForAddress(options.BindAddress);
+        Action? timeout = flags.ContainsKey("--watchdog") ? () =>
+        {
+            try { log.ScanTimedOut(); }
+            finally { Environment.Exit(70); }
+        } : null;
         await using var app = Rest.Build(options, platform, catalog, log,
-            OperatingSystem.IsWindows() ? WindowsPlatform.ConfigureService : null);
+            OperatingSystem.IsWindows() ? WindowsPlatform.ConfigureService : null, scanTimeout: timeout);
         await app.RunAsync();
         return 0;
     }
@@ -101,3 +125,21 @@ catch (Exception e)
 }
 
 static void Print(object value) => Console.WriteLine(JsonSerializer.Serialize(value, Documents.Json));
+
+static async Task WaitForAddress(IPAddress address)
+{
+    if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
+        return;
+
+    // DHCP may still be assigning the configured address at login. Never substitute another bind.
+    for (var attempt = 0; ; attempt++)
+    {
+        if (NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+            .Any(entry => entry.Address.Equals(address) && (!OperatingSystem.IsWindows() ||
+                entry.DuplicateAddressDetectionState == DuplicateAddressDetectionState.Preferred))) return;
+        if (attempt == 60) throw new TimeoutException("The configured bind address did not become available.");
+        await Task.Delay(TimeSpan.FromSeconds(2));
+    }
+}
