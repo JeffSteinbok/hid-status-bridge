@@ -1,7 +1,7 @@
 # Home Assistant snapshot v1
 
 Use one GET to `/v1/snapshot` at the configured bridge base URL. The response includes discovery,
-metadata and values for every matched interface. [JSON Schema](../schemas/snapshot-v1.schema.json)
+metadata and values only for [explicitly selected units](reference.md#select-devices). [JSON Schema](../schemas/snapshot-v1.schema.json)
 and [synthetic response](../fixtures/snapshot-v1.json). This is a contract for an integration.
 A stock REST sensor won't discover entities automatically. Keep the bridge on a trusted network
 or use an authenticated proxy as described in [the server guide](reference.md).
@@ -40,13 +40,13 @@ The first snapshot creates a random 32-byte key in the serving account's
 `%LOCALAPPDATA%\HidStatusBridge\identity\bridge.key` on Windows. Keep this directory private,
 writable and persistent. One profile represents one bridge, even across port changes.
 Separate accounts get different IDs. Losing the directory resets identity and collision history.
-Do not copy it between active installations. Errors loading identity fail the snapshot.
+Do not copy it between active installations. Errors loading identity fail all device routes.
 The bridge and device tokens are separately scoped 128-bit truncations of HMAC-SHA256.
 Device input combines the matching template tuple (`templateId`, VID:PID:decimal usage page)
 and trimmed device serial. Template replacement at that tuple preserves identity. The API
 does not include the serial, path, report bytes, machine name or key.
 
-Skip automatic registration for `ambiguous: true` (`deviceId: null`). Missing, unreadable,
+This server omits ambiguous devices. For compatibility with older hosts, skip automatic registration for `ambiguous: true` (`deviceId: null`). Missing, unreadable,
 blank and all-zero serials have no stable identity. If the same token occurs twice in a scan,
 both interfaces are ambiguous and a local `.ambiguous` marker keeps that token blocked even
 after disconnects and restarts. Different serials survive reorder and USB port changes.

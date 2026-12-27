@@ -23,6 +23,15 @@ public static class Rest
         builder.Services.AddRouting();
         builder.WebHost.UseKestrelCore().ConfigureKestrel(server => server.Listen(options.BindAddress, options.Port));
         var app = builder.Build();
+        app.Use(async (context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            });
+            await next(context);
+        });
         app.UseExceptionHandler(handler => handler.Run(context =>
         {
             var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()!.Error;
@@ -32,17 +41,16 @@ public static class Rest
         using var reader = new StreamReader(typeof(Rest).Assembly.GetManifestResourceStream("status.html")!);
         var page = reader.ReadToEnd();
         app.MapGet("/", () => Results.Content(page, "text/html"));
-        app.MapGet("/devices", () => platform.Discover().Select(d => d.Info).ToArray());
         var gate = new SemaphoreSlim(1);
-        var identity = new Lazy<BridgeIdentity>(() => new(identityDirectory ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "HidStatusBridge", "identity")));
-        app.MapGet("/status", (HttpResponse response) => Poll(response, false));
-        app.MapGet("/v1/snapshot", (HttpResponse response) => Poll(response, true));
+        var identity = new Lazy<BridgeIdentity>(() => new(identityDirectory ?? DeviceSelection.Profile));
+        var allowed = options.DeviceIds.ToHashSet(StringComparer.Ordinal);
+        clock ??= TimeProvider.System;
+        app.MapGet("/devices", (HttpResponse response) => Poll(response, View.Inventory));
+        app.MapGet("/status", (HttpResponse response) => Poll(response, View.Status));
+        app.MapGet("/v1/snapshot", (HttpResponse response) => Poll(response, View.Snapshot));
 
-        async Task<IResult> Poll(HttpResponse response, bool snapshot)
+        async Task<IResult> Poll(HttpResponse response, View view)
         {
-            response.Headers.CacheControl = "no-store";
             if (!await gate.WaitAsync(0))
             {
                 response.Headers.RetryAfter = Snapshot.PollSeconds.ToString();
@@ -50,14 +58,18 @@ public static class Rest
             }
             try
             {
-                if (snapshot)
-                    return Results.Ok(Snapshot.Read(platform, catalog, identity.Value, log, clock ?? TimeProvider.System));
-
-                var statuses = new List<Status>();
-                foreach (var device in platform.Discover())
-                    if (catalog.Match(device.Info) is { } template)
-                        statuses.Add(Reports.Decode(template, device.ReadFeature, log.ReadFailed));
-                return Results.Ok(statuses);
+                var start = clock.GetUtcNow();
+                var selected = DeviceSelection.Select(platform, catalog, identity.Value, allowed);
+                return view switch
+                {
+                    // Dense response indexes reveal no gaps from unselected local interfaces.
+                    View.Inventory => Results.Ok(selected.Select((m, index) =>
+                        m.Device.Info with { InterfaceIndex = index }).ToArray()),
+                    View.Status => Results.Ok(selected.Select(m =>
+                        Reports.Decode(m.Template, m.Device.ReadFeature, log.ReadFailed)).ToArray()),
+                    View.Snapshot => Results.Ok(Snapshot.Read(selected, identity.Value, log, start, clock)),
+                    _ => throw new InvalidOperationException()
+                };
             }
             finally { gate.Release(); }
         }
@@ -65,4 +77,6 @@ public static class Rest
             log.Started(options.Port, IPAddress.IsLoopback(options.BindAddress)));
         return app;
     }
+
+    private enum View { Inventory, Status, Snapshot }
 }
