@@ -26,7 +26,15 @@ if (args is ["version"] or ["--version"])
     return 0;
 }
 
-using var log = new BridgeLog(Documents.User("logs"));
+BridgeLog log;
+try { log = new BridgeLog(Documents.User("logs")); }
+catch (InvalidDataException e)
+{
+    // A relative HIDSTATUS_HOME is rejected before any log exists.
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
+using var logScope = log;
 try
 {
     var bundled = Documents.Bundled("templates");
