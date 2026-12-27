@@ -4,6 +4,8 @@
     <AssemblyName>hidstatus</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="StartHidStatusBridge.vbs" CopyToPublishDirectory="PreserveNewest"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
     <ProjectReference Include="../Hosting/Hosting.csproj" />
     <ProjectReference Include="../Platform.Windows/Platform.Windows.csproj" />
     <ProjectReference Include="../Platform.Mac/Platform.Mac.csproj" />

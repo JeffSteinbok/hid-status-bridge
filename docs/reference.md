@@ -47,6 +47,8 @@ To use a separate local catalog, add `templateDirectory: ./local` alongside `ser
 
 CLI overrides environment, then file, then defaults. Use an IP literal (not a hostname or URL) and an integer port from 1 to 65535. For example, `hidstatus serve --config bridge.yaml --bind ::1 --port 9123` listens on IPv6 loopback. Wildcards like `0.0.0.0` expose device inventory and status to other machines; use loopback behind an authenticated reverse proxy instead.
 
+For hidden startup under your own account, see [Windows sign-in launcher](windows-launcher.md).
+
 ## Windows service
 
 First verify `serve` interactively. Place the published folder and config in a stable, administrator-controlled location. In an elevated PowerShell session in that folder, with `bridge.yaml` alongside the executable:
