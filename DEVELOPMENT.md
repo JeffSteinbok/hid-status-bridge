@@ -32,3 +32,7 @@ An empty selection exposes nothing, so this is safe next to a real bridge. Use `
 ## Shared development instances
 
 Only one agent or person should restart a shared development instance at a time. Stop it by listening port and executable path, not by a saved PID file, which goes stale. A real installation may bind a specific LAN address instead of loopback, so health checks must use the exact address and port from its configuration.
+
+## Releases
+
+Bump the version in a PR with `scripts/release.ps1`, merge it and a draft release with the Windows ZIP and its `.sha256` appears. Review the draft, write the notes and press Publish. Nothing publishes automatically. See [CONTRIBUTING](CONTRIBUTING.md#releases) for details.
