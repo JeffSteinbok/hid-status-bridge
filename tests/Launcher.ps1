@@ -4,8 +4,8 @@ $temp = [IO.Directory]::CreateTempSubdirectory('Bridge launcher ')
 $script = Join-Path $temp.FullName 'StartHidStatusBridge.vbs'
 $exe = Join-Path $temp.FullName 'hidstatus.exe'
 
-function Assert-Launch([int]$Expected) {
-    $hostProcess = Start-Process cscript.exe -ArgumentList "//NoLogo `"$script`"" -WindowStyle Hidden -PassThru -Wait
+function Assert-Launch([int]$Expected, [string]$Extra = '') {
+    $hostProcess = Start-Process cscript.exe -ArgumentList "//NoLogo `"$script`" $Extra" -WindowStyle Hidden -PassThru -Wait
     if ($hostProcess.ExitCode -ne $Expected) {
         throw "Launcher returned $($hostProcess.ExitCode), expected $Expected"
     }
@@ -33,11 +33,16 @@ class Probe {
         '{}' | Set-Content -LiteralPath $config
         Assert-Launch 42
         $received = Get-Content -LiteralPath (Join-Path $temp.FullName 'received.txt')
-        if (($received -join '|') -cne "serve|--wait-for-address|--config|$name") { throw 'Wrong arguments' }
+        if (($received -join '|') -cne "serve|--wait-for-address|--watchdog|--config|$name") { throw 'Wrong arguments' }
         Remove-Item -LiteralPath $config
     }
     '{}' | Set-Content -LiteralPath "$temp/bridge.yaml", "$temp/bridge.json"
     Assert-Launch 3
+    Assert-Launch 3 '--config missing.json'
+    $external = Join-Path $temp.FullName 'other config.json'
+    '{}' | Set-Content -LiteralPath $external
+    Assert-Launch 42 "--config `"$external`""
+    if ((Get-Content -LiteralPath "$temp/received.txt")[-1] -cne $external) { throw 'Wrong external config' }
 } finally {
     $temp.Delete($true)
 }

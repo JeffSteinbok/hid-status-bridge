@@ -15,6 +15,14 @@ public sealed class SnapshotTests : IDisposable
 
     private sealed class Clock : TimeProvider
     {
+        public readonly List<Action> Callbacks = [];
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.Equal(TimeSpan.FromMinutes(2), dueTime);
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
+            Callbacks.Add(() => callback(state));
+            return new Timer(callback, state, Timeout.Infinite, Timeout.Infinite);
+        }
         public DateTimeOffset Now = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
         public override DateTimeOffset GetUtcNow() => Now;
     }
@@ -44,13 +52,13 @@ public sealed class SnapshotTests : IDisposable
     }
 
     private async Task Serve(Func<HttpClient, Task> test, Catalog? templates = null, string? directory = null,
-        IReadOnlyList<string>? ids = null)
+        IReadOnlyList<string>? ids = null, Action? scanTimeout = null)
     {
         directory ??= temp.FullName;
         ids ??= DeviceSelection.Choices(platform, templates ?? catalog, directory).Select(c => c.DeviceId!).ToArray();
         using var log = new BridgeLog(temp.FullName);
         await using var app = Rest.Build(new(IPAddress.Loopback, 0) { DeviceIds = ids }, platform, templates ?? catalog, log, null,
-            directory, clock);
+            directory, clock, scanTimeout);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
         await test(client);
@@ -265,8 +273,9 @@ public sealed class SnapshotTests : IDisposable
     }
 
     [Fact]
-    public async Task StatusAndSnapshotShareOneGate()
+    public async Task WatchdogOnlyFiresForAnActiveScanOwningTheSharedGate()
     {
+        var timeouts = 0;
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         platform.Units = [new Unit("secret-one") { Read = id =>
@@ -277,6 +286,9 @@ public sealed class SnapshotTests : IDisposable
         }}];
         await Serve(async client =>
         {
+            Assert.Empty(clock.Callbacks);
+            await client.GetStringAsync("/devices");
+            Assert.Single(clock.Callbacks);
             var pending = Poll(client);
             try
             {
@@ -284,10 +296,31 @@ public sealed class SnapshotTests : IDisposable
                 using var response = await client.GetAsync("/status");
                 Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
                 Assert.Equal(TimeSpan.FromSeconds(30), response.Headers.RetryAfter?.Delta);
+                Assert.Equal(2, clock.Callbacks.Count);
+                clock.Callbacks[0](); // Late callback for the completed inventory.
+                Assert.Equal(0, timeouts);
+                clock.Callbacks[1]();
+                clock.Callbacks[1]();
+                Assert.Equal(1, timeouts);
             }
             finally { release.Set(); }
             await pending;
-        });
+        }, scanTimeout: () => timeouts++);
+    }
+
+    [Fact]
+    public async Task DisconnectedDeviceAndUnavailableReadingsDoNotTriggerRecovery()
+    {
+        var unit = new Unit("secret-one") { Read = _ => [] };
+        platform.Units = [unit];
+        await Serve(async client =>
+        {
+            await Poll(client);
+            platform.Units = [];
+            await Poll(client);
+            Assert.Equal(2, clock.Callbacks.Count);
+            foreach (var callback in clock.Callbacks) callback();
+        }, scanTimeout: () => Assert.Fail("Completed scans must disarm the watchdog."));
     }
 
     private Catalog Custom(string hints)

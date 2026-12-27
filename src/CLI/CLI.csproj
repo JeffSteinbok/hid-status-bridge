@@ -6,8 +6,18 @@
   <ItemGroup>
     <None Update="StartHidStatusBridge.vbs" CopyToPublishDirectory="PreserveNewest"
           Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
+    <None Include="../../scripts/Manage-HidStatusBridge.ps1" Link="Manage-HidStatusBridge.ps1"
+          CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
     <ProjectReference Include="../Hosting/Hosting.csproj" />
     <ProjectReference Include="../Platform.Windows/Platform.Windows.csproj" />
     <ProjectReference Include="../Platform.Mac/Platform.Mac.csproj" />
   </ItemGroup>
+  <!-- A second, console-free host runs the same assembly directly under Task Scheduler. -->
+  <Target Name="PublishBackgroundHost" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(PublishDir)hidstatus-background.exe"
+                   AppBinaryName="$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true" />
+  </Target>
 </Project>

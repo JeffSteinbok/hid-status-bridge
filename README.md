@@ -4,7 +4,7 @@
 > ## Help us support more HID devices
 > Have a device you can test? Follow the [mapping guide](docs/mapping.md) and share your tested template in a pull request. If you don't have a template yet, [tell us which model you can test](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml).
 
-[![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest)
+[![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest) [![Home Assistant integration](https://img.shields.io/badge/Home_Assistant-Integration-0077B6?logo=homeassistant&logoColor=white)](https://github.com/JeffSteinbok/hass-hid-status-bridge)
 
 **Read USB HID status from a local REST endpoint.** Connect a UPS or Stream Deck to a Windows PC and choose which devices to share. Check readings in the dashboard or request normalized JSON from the API. No vendor service or cloud account required.
 
@@ -18,6 +18,7 @@ flowchart TD
     Template["JSON device template"] -->|"Field mapping"| Decode
     Decode -->|"Normalized JSON"| Status["GET /status"]
     Decode -->|"Discovery and readings"| Snapshot["GET /v1/snapshot"]
+    Snapshot --> HA["Home Assistant integration"]
 ```
 
 - **Discover before decoding.** List interfaces and advertised feature IDs without printing serial numbers or device paths.
@@ -80,7 +81,27 @@ Example from the [synthetic fixture](fixtures/status.json), abbreviated:
 
 If `/status` returns `[]`, check the USB connection and compare `bridge.yaml` with `.\hidstatus.exe choices`. For an unlisted model, see the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server. Restart after changing your selection.
 
+## Home Assistant
+
+The [HidStatusBridge integration](https://github.com/JeffSteinbok/hass-hid-status-bridge)
+creates read-only entities for selected devices using one shared [snapshot](docs/snapshot.md)
+per poll. Leave USB devices connected to the Windows PC. Follow the integration's
+[installation guide](https://github.com/JeffSteinbok/hass-hid-status-bridge#install-and-configure)
+and enter the bridge base URL without an endpoint path. For a separate Home Assistant
+host, restrict access to that host and use a trusted private network. Keep the
+configuration and snapshot IDs private.
+
+## Start at sign-in and recover from failures
+
+For ZIPs containing `Manage-HidStatusBridge.ps1`, follow the [Windows sign-in guide](docs/windows-launcher.md)
+to stage versioned releases, keep configuration separate and run a hidden scheduled
+task as your Windows user. It includes recovery for crashes and stalled scans.
+Registration is opt-in. Earlier ZIPs can still use the foreground instructions above.
+
 ## Upgrade
+
+For a managed installation, use the [junction upgrade and rollback procedure](docs/windows-launcher.md#upgrade-and-rollback).
+For a portable installation, follow these steps.
 
 1. Download `hidstatus-win-x64.zip` from the [latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest) and extract it into a fresh folder.
 2. Stop the old server. Copy your `bridge.yaml` to the new folder. Keep the same Windows account and preserve `%LOCALAPPDATA%\HidStatusBridge\identity` so device IDs stay stable.
@@ -92,8 +113,9 @@ If `/status` returns `[]`, check the USB connection and compare `bridge.yaml` wi
 
 | OS | Live HID access |
 | --- | --- |
-| Windows | **Supported.** Discover devices and read feature reports in the console or as a Windows service. |
+| Windows | **Supported.** Discover devices and read feature reports in the console, at sign-in or as a Windows service. |
 | macOS | [Coming soon (#3)](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). Live HID access is not yet available. |
+| Linux | Offline template validation and shared tests only. No live HID adapter. |
 
 ### Verified devices
 

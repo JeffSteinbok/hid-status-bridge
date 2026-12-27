@@ -1,44 +1,139 @@
-# Start HidStatusBridge at Windows sign-in
+# Windows sign-in and recovery
 
-Extract the entire Windows ZIP to a private, stable local folder. Leave
-`StartHidStatusBridge.vbs` beside `hidstatus.exe`. The launcher requires
-Windows Script Host with VBScript enabled. It makes no Startup, service or firewall
-changes. If scripts are disabled, use the [foreground CLI](reference.md).
+Use the Windows x64 ZIP containing `Manage-HidStatusBridge.ps1` and
+`hidstatus-background.exe`. The scheduled task runs under your interactive
+Windows account after sign-in. It stops at sign-out. A locked session can keep
+monitoring. Use [service hosting](reference.md#windows-service) with a separate
+administrator-controlled installation if monitoring before login is necessary.
 
-## Configure and test
+## Prepare a versioned installation
 
-1. Place exactly one of `bridge.yaml`, `bridge.yml` or `bridge.json` beside the executable.
-   Follow [device selection](reference.md#select-devices) under the account that will
-   sign in. Only explicitly selected devices are shared. Keep this file private.
-2. From that folder, test `.\hidstatus.exe serve --config bridge.yaml` with your
-   actual filename. Check the dashboard and selected devices, then press Ctrl+C.
-   Review [environment overrides](reference.md#settings) and restrict network access
-   before using a LAN address. The launcher uses the same settings as the CLI.
-3. Double-click the launcher once to run hidden. It uses its own folder as the
-   working directory and passes `serve --wait-for-address --config` and the filename
-   to the adjacent executable. For a specific network address the bridge waits up
-   to two minutes for assignment. Loopback and wildcard binds start immediately.
-   A timeout fails without changing the address or trying another port.
+Use PowerShell 7.2 or newer as the intended user without elevation. Choose a
+private local NTFS folder writable only by trusted accounts. The default layout is:
 
-For troubleshooting, check the [bridge logs](reference.md#logs-and-privacy).
-From PowerShell, `cscript.exe //NoLogo .\StartHidStatusBridge.vbs` waits for the
-bridge to exit. Check `$LASTEXITCODE` afterwards. Code 2 means missing executable,
-3 means missing or conflicting configuration files, and 1 indicates a launch or
-bridge error. Stop any existing instance before testing again.
+```text
+%LOCALAPPDATA%\HidStatusBridge\
+  versions\<version>\      complete, immutable release
+  current\                 junction to one version
+  config\bridge.json       external user settings
+  config\overrides\        optional local templates
+  identity\                existing profile key and ambiguity records
+```
 
-## Opt in to Startup
+1. Download the [release ZIP](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest).
+   Compare its SHA-256 with the published asset digest **before** extracting
+   or executing anything. Extract to a separate temporary folder. Run the
+   following from that folder. Keep it until verification and rollback are complete.
+2. Stage the verified ZIP. The helper checks the checksum again, runs the candidate's
+   version and catalog checks and creates a new version directory. It refuses to
+   overwrite an existing version. No task, listener or junction changes at this step.
 
-Press Win+R, enter `shell:startup` and create **one shortcut** to the extracted
-`StartHidStatusBridge.vbs`. Check for older launchers first to avoid duplicate
-listeners. Moving the shortcut out of Startup disables future launches without
-stopping the current instance. To stop it, use Task Manager's Details tab and
-verify the executable path and command line before ending the matching `hidstatus.exe`.
+```powershell
+$manage = (Resolve-Path .\Manage-HidStatusBridge.ps1).Path
+$root = Join-Path $env:LOCALAPPDATA HidStatusBridge
+$zip = Read-Host 'Full path to the release ZIP'
+$hash = Read-Host 'Published SHA-256 (hex only)'
+& $manage -Zip $zip -Sha256 $hash
+$new = Read-Host 'Staged version number'
+```
 
-## Upgrade or roll back
+3. Follow [device selection](reference.md#select-devices). Copy your private
+   configuration and relative overrides together outside the release. Keep the
+   same Windows account and identity directory. Back up existing settings first.
+   For an existing external JSON or YAML file, point `$config` at that file
+   instead. Keep using that path for every operation. Check environment overrides,
+   especially if a previous launcher supplied explicit bind, port or template flags.
+   The task uses configuration and the normal [settings precedence](reference.md#settings).
+   No firewall changes are made. Keep LAN access restricted to trusted clients.
 
-Extract each release to a separate folder. Save the old shortcut and configuration
-outside Startup. Keep the same account and [identity directory](snapshot.md).
-Copy the configuration and any relative template overrides into the new folder.
-Stop the old instance, test the new one, then retarget the single shortcut to the
-new launcher. To roll back, stop the new instance, restore the old shortcut and
-configuration, and start the old version once. Verify device selection after either change.
+```powershell
+$config = Join-Path $root 'config\bridge.json'
+& "$root\versions\$new\hidstatus.exe" check-config --config $config
+$plan = & $manage -Config $config
+$plan.Actions
+$plan.Triggers
+$plan.Settings
+```
+
+The offline check validates configuration and templates without opening devices.
+Verify the selection against local choices separately. The preview builds an
+in-memory task only. Check the path and settings before proceeding.
+
+## First cutover
+
+Keep the old installation available for immediate recovery. Save old launchers
+and shortcuts together outside Startup. Disable competing launch mechanisms and
+stop only the verified old instance. Confirm the expected port is free. Run the
+commands individually and stop on any error.
+
+```powershell
+& $manage -Config $config -Activate $new -ExpectedCurrent none
+& $manage -Config $config -Register
+Start-ScheduledTask -TaskName HidStatusBridge
+```
+
+Registration is explicit and creates a new task only. Check for one process with
+the intended executable and listener. Verify current readings for only the selected
+devices over two poll intervals. When Home Assistant is already polling, use its
+existing updates and confirm identity continuity without adding another poller.
+Keep the old installation until the next sign-in has also succeeded.
+
+## Recovery behavior
+
+- Task Scheduler runs the console-free host with limited privileges 30 seconds
+  after login. It ignores duplicate starts, permits battery operation, has no
+  execution deadline and requests ten one-minute retries after failure. A repeating
+  five-minute trigger also starts a missing instance. Disable the task before
+  stopping it for maintenance.
+- `serve --wait-for-address` waits up to two minutes for a specific network address.
+  Loopback and wildcard binds start immediately. It never substitutes another address.
+- `--watchdog` arms one timer only during an active device scan on any device route.
+  A two-minute stall logs an error and exits with code 70 so the task can restart.
+  Idle time, unavailable readings and completed scans with no selected devices do
+  not count as hangs. The watchdog adds no USB or HTTP polls. A frozen runtime
+  may also freeze its timer. Monitor [snapshot freshness](snapshot.md) independently.
+- Investigate persistent failures using Task Scheduler history and the
+  [bridge logs](reference.md#logs-and-privacy). Disable the task while fixing
+  configuration errors or port conflicts. No watchdog is enabled for ordinary
+  foreground runs unless explicitly requested.
+
+## Upgrade and rollback
+
+Stage the next verified ZIP and check the external configuration as above.
+Keep the same configuration path and task. Export the task and save the old version
+number and a private configuration backup outside the installation before switching.
+
+```powershell
+$old = Split-Path (Get-Item "$root\current").LinkTarget -Leaf
+Disable-ScheduledTask -TaskName HidStatusBridge
+Stop-ScheduledTask -TaskName HidStatusBridge
+# Confirm the task process has exited and the listener is free.
+& $manage -Config $config -Activate $new -ExpectedCurrent $old
+Enable-ScheduledTask -TaskName HidStatusBridge
+Start-ScheduledTask -TaskName HidStatusBridge
+```
+
+Verify as for first cutover. The helper checks the old junction target and the
+candidate, then renames a prepared junction into place. This is a two-step switch.
+It retains the preceding junction and attempts to restore it if the second rename
+fails. If interrupted with no current junction, verify the old version directory
+and use `-Activate $old -ExpectedCurrent none` while the task is disabled.
+
+For a failed upgrade, disable and stop the task again. Restore the saved configuration
+and overrides if changed. Run `& $manage -Config $config -Activate $old -ExpectedCurrent $new`,
+then enable, start and verify. For a failed first cutover from a portable version,
+leave the task disabled and restore the original launch method and configuration.
+Keep identity records intact. Never recursively clean through a junction.
+
+## Portable shortcut alternative
+
+Without Task Scheduler, leave `StartHidStatusBridge.vbs` beside `hidstatus.exe`.
+Use exactly one adjacent `bridge.yaml`, `bridge.yml` or `bridge.json`, or pass
+`--config "C:\path with spaces\bridge.json"` using an absolute path without percent
+tokens. Windows Script Host and VBScript must be available. A shortcut in
+`shell:startup` can target `wscript.exe` with the quoted full launcher path and
+optional config arguments. Use only one launch method. The launcher waits for
+the hidden bridge and returns its exit code. It provides no automatic restart.
+For diagnostics run it with `cscript.exe //NoLogo`. Exit 2 means a missing executable,
+3 means invalid launcher arguments or missing or ambiguous configuration, and
+1 signals a launch or bridge error.
