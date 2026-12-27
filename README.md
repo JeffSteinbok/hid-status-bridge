@@ -37,7 +37,7 @@ Run these steps in PowerShell as the Windows account that will run the bridge. E
 
 ```powershell
 # Set these once. Take the version from the release tag without the "v".
-$version = '0.1.1'
+$version = '0.2.0'
 $root    = Join-Path $env:LOCALAPPDATA HidStatusBridge
 $config  = "$root\config\bridge.json"
 $exe     = "$root\versions\$version\hidstatus.exe"
@@ -98,7 +98,7 @@ Open the [dashboard](http://127.0.0.1:8765/) for readings. If `/status` returns 
 
 ## Start at sign-in and recover from failures
 
-This needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use the foreground run above until a newer release is published. Use PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
+This needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use v0.2.0 or newer, or the foreground run above. Use PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
 
 Stop any foreground bridge first, then run these from the folder you installed in step 2. They use the variables from [Install](#install).
 
@@ -121,7 +121,7 @@ More detail, backups and a test-task procedure are in the [Windows sign-in guide
 Do not edit the installed release. Add the new version beside it, check your existing settings against it, switch, then verify. Rolling back is the same switch in reverse.
 
 ```powershell
-$old = '0.1.1'; $new = '0.1.2'      # the installed and the new version
+$old = '0.1.1'; $new = '0.2.0'      # the installed and the new version
 $exe = "$root\versions\$new\hidstatus.exe"
 ```
 
