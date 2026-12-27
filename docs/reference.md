@@ -65,4 +65,4 @@ Use a dedicated account with service logon rights, read access to the installati
 
 ## Logs and privacy
 
-Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Keep configuration, logs and captures out of Git. Use only synthetic observations in public examples.
+Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Set an absolute `HIDSTATUS_HOME` to relocate per-user `logs`, `templates` and `identity` for an isolated instance. Keep configuration, logs and captures out of Git. Use only synthetic observations in public examples.
