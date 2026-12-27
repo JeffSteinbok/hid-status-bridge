@@ -27,7 +27,7 @@ public sealed class SnapshotTests : IDisposable
 
     private sealed class Unit(string? serial, byte charge = 0) : IHidInterface
     {
-        public Device Info => new(0, "0x0764", "0x0601", 132, 4, 5, [8, 11]);
+        public Device Info { get; init; } = new(17, "0x0764", "0x0601", 132, 4, 5, [8, 11]);
         public string? ReadSerial() => serial;
         public int Reads;
         public Func<byte, byte[]> Read = id => id switch
@@ -43,11 +43,14 @@ public sealed class SnapshotTests : IDisposable
         }
     }
 
-    private async Task Serve(Func<HttpClient, Task> test, Catalog? templates = null, string? directory = null)
+    private async Task Serve(Func<HttpClient, Task> test, Catalog? templates = null, string? directory = null,
+        IReadOnlyList<string>? ids = null)
     {
+        directory ??= temp.FullName;
+        ids ??= DeviceSelection.Choices(platform, templates ?? catalog, directory).Select(c => c.DeviceId!).ToArray();
         using var log = new BridgeLog(temp.FullName);
-        await using var app = Rest.Build(new(IPAddress.Loopback, 0), platform, templates ?? catalog, log, null,
-            directory ?? temp.FullName, clock);
+        await using var app = Rest.Build(new(IPAddress.Loopback, 0) { DeviceIds = ids }, platform, templates ?? catalog, log, null,
+            directory, clock);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
         await test(client);
@@ -114,6 +117,8 @@ public sealed class SnapshotTests : IDisposable
     {
         var first = new Unit("secret-one", 77);
         var second = new Unit("secret-two", 55);
+        platform.Units = [first, second];
+        var ids = DeviceSelection.Choices(platform, catalog, temp.FullName).Select(c => c.DeviceId!).ToArray();
         string? bridge = null, id = null;
         await Serve(async client =>
         {
@@ -134,17 +139,129 @@ public sealed class SnapshotTests : IDisposable
             Assert.Equal(bridge, result["bridgeId"]!.ToString());
             Assert.Equal(id, result["devices"]![0]!["deviceId"]!.ToString());
             platform.Units = [first, new Unit("secret-one"), new Unit(null), new Unit("0000")];
-            Assert.All((await Poll(client))["devices"]!.AsArray(), d =>
-            {
-                Assert.True(d!["ambiguous"]!.GetValue<bool>());
-                Assert.Null(d["deviceId"]);
-            });
-        });
+            await AssertHidden(client);
+        }, ids: ids);
         await Serve(async client =>
         {
             platform.Units = [first];
-            Assert.Null((await Poll(client))["devices"]![0]!["deviceId"]);
-        });
+            await AssertHidden(client);
+            Assert.Null(DeviceSelection.Choices(platform, catalog, temp.FullName).Single().DeviceId);
+        }, ids: ids);
+    }
+
+    private static async Task AssertHidden(HttpClient client)
+    {
+        foreach (var path in new[] { "/", "/devices", "/status", Endpoint })
+        {
+            using var response = await client.GetAsync(path);
+            response.EnsureSuccessStatusCode();
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var body = await response.Content.ReadAsStringAsync();
+            if (path == "/") Assert.DoesNotContain("CyberPower", body);
+            else if (path == Endpoint) Assert.Empty(JsonNode.Parse(body)!["devices"]!.AsArray());
+            else Assert.Equal("[]", body);
+        }
+    }
+
+    [Fact]
+    public async Task SameModelHotplugAndRevocationNeverReadUnselectedUnits()
+    {
+        var selected = new Unit("secret-one", 77);
+        var other = new Unit("secret-two", 55);
+        platform.Units = [selected];
+        var choice = DeviceSelection.Choices(platform, catalog, temp.FullName).Single();
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(choice));
+        var path = Path.Combine(temp.FullName, "bridge.yaml");
+        File.WriteAllText(path, $"server: {{}}\ndeviceIds:\n  - \"{choice.DeviceId}\"");
+        var options = ServerOptions.Resolve(path, null, null, _ => null);
+        await Serve(async client =>
+        {
+            platform.Units = [other, selected, new Unit(null), new Unit("000")];
+            var metadata = JsonNode.Parse(await client.GetStringAsync("/devices"))!.AsArray();
+            Assert.Equal(0, Assert.Single(metadata)!["interfaceIndex"]!.GetValue<int>());
+            Assert.Equal(0, selected.Reads);
+            var status = Assert.Single(JsonNode.Parse(await client.GetStringAsync("/status"))!.AsArray());
+            Assert.Equal(77, status!["attributes"]!["batteryPercent"]!.GetValue<int>());
+            var snapshot = Assert.Single((await Poll(client))["devices"]!.AsArray());
+            Assert.Equal(choice.DeviceId, snapshot!["deviceId"]!.ToString());
+            platform.Units = [other];
+            await AssertHidden(client);
+            platform.Units = [selected, other];
+            Assert.Single((await Poll(client))["devices"]!.AsArray());
+        }, ids: options.DeviceIds);
+        Assert.Equal(0, other.Reads);
+        var reads = selected.Reads;
+        await Serve(AssertHidden, ids: []);
+        Assert.Equal(reads, selected.Reads);
+        Assert.Equal(0, other.Reads);
+    }
+
+    [Fact]
+    public async Task BothModelsRequireIndependentSelection()
+    {
+        var ups = new Unit("secret-ups");
+        var deck = new Unit("secret-deck") { Info = new(9, "0x0FD9", "0x0080", 12, 1, 8, []) };
+        platform.Units = [ups, deck];
+        var ids = DeviceSelection.Choices(platform, catalog, temp.FullName).Select(c => c.DeviceId!).ToArray();
+        Assert.Equal(2, ids.Length);
+        await Serve(async client =>
+        {
+            foreach (var path in new[] { "/devices", "/status", Endpoint })
+            {
+                var body = await client.GetStringAsync(path);
+                foreach (var hidden in new[] { "0x0FD9", "Elgato", "keyRows", ids[1] })
+                    Assert.DoesNotContain(hidden, body);
+            }
+        }, ids: [ids[0]]);
+        Assert.Equal(0, deck.Reads);
+        await Serve(async client =>
+        {
+            var devices = (await Poll(client))["devices"]!.AsArray();
+            Assert.Equal(11, devices[0]!["fields"]!.AsObject().Count);
+            Assert.Equal(7, devices[1]!["fields"]!.AsObject().Count);
+        }, ids: ids);
+        Assert.True(deck.Reads > 0);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{\"server\":{}}")]
+    [InlineData("{\"server\":{},\"deviceIds\":[]}")]
+    [InlineData("{\"server\":{},\"deviceIds\":[\"0123456789abcdef0123456789abcdef\"]}")]
+    public async Task MissingEmptyOrUnknownSelectionSharesNothing(string? config)
+    {
+        var unit = new Unit("secret");
+        platform.Units = [unit];
+        var path = Path.Combine(temp.FullName, "bridge.json");
+        if (config != null) File.WriteAllText(path, config);
+        var options = ServerOptions.Resolve(config == null ? null : path, null, null, _ => null);
+        await Serve(AssertHidden, ids: options.DeviceIds);
+        Assert.Equal(0, unit.Reads);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("['*']")]
+    [InlineData("[12]")]
+    [InlineData("['UPPERCASE0123456789abcdef0123456']")]
+    [InlineData("['0123456789abcdef0123456789abcdef', 'bad']")]
+    [InlineData("['0123456789abcdef0123456789abcdef', '0123456789abcdef0123456789abcdef']")]
+    public void InvalidSelectionRejectsEntireFile(string value)
+    {
+        var path = Path.Combine(temp.FullName, "bridge.yaml");
+        File.WriteAllText(path, $"server: {{}}\ndeviceIds: {value}");
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
+    }
+
+    [Fact]
+    public void InvalidJsonDoesNotEchoIdentifiersOrAcceptPartialSelection()
+    {
+        var path = Path.Combine(temp.FullName, "bridge.json");
+        const string id = "0123456789abcdef0123456789abcdef";
+        File.WriteAllText(path, $$"""{"server":{},"deviceIds":["{{id}}","{{id}}!"]}""");
+        var error = Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
+        Assert.DoesNotContain(id, error.Message);
     }
 
     [Fact]
@@ -152,7 +269,7 @@ public sealed class SnapshotTests : IDisposable
     {
         using var release = new ManualResetEventSlim();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        platform.Units = [new Unit(null) { Read = id =>
+        platform.Units = [new Unit("secret-one") { Read = id =>
         {
             started.TrySetResult();
             release.Wait(TimeSpan.FromSeconds(10));
@@ -259,8 +376,8 @@ public sealed class SnapshotTests : IDisposable
             using var error = await client.GetAsync(Endpoint);
             Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
             Assert.DoesNotContain(temp.Name, await error.Content.ReadAsStringAsync());
-            var legacy = JsonNode.Parse(await client.GetStringAsync("/status"))!;
-            Documents.Validate("status", legacy[0]);
-        });
+            foreach (var path in new[] { "/status", "/devices" })
+                Assert.Equal(HttpStatusCode.InternalServerError, (await client.GetAsync(path)).StatusCode);
+        }, ids: [original!["devices"]![0]!["deviceId"]!.ToString()]);
     }
 }
