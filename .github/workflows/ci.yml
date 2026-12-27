@@ -38,6 +38,11 @@ jobs:
         shell: pwsh
         run: ./tests/WindowsPackage.ps1
 
+      - name: Test the per-user installer in an isolated root
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/WindowsInstaller.ps1
+
   secrets:
     runs-on: ubuntu-latest
     steps:

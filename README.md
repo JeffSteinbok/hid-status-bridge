@@ -10,7 +10,7 @@
 
 Built first for the CyberPower CP1500PFCLCDa UPS, then generalized to any device described by a JSON template. The [Home Assistant integration](https://github.com/JeffSteinbok/hass-hid-status-bridge) pairs with it through `GET /v1/snapshot`.
 
-[Install](#install) · [Upgrade](#upgrade) · [Start at sign-in](#start-at-sign-in-and-recover-from-failures) · [Home Assistant](#home-assistant) · [Compatibility](#compatibility) · [Supported devices](docs/supported-devices.md) · [Development](DEVELOPMENT.md)
+[Install](#install) · [Installer](#installer-recommended) · [Upgrade](#upgrade) · [Start at sign-in](#start-at-sign-in-and-recover-from-failures) · [Home Assistant](#home-assistant) · [Compatibility](#compatibility) · [Supported devices](docs/supported-devices.md) · [Development](DEVELOPMENT.md)
 
 ```mermaid
 flowchart TD
@@ -31,7 +31,35 @@ flowchart TD
 
 ## Install
 
-Windows x64 only for now. macOS is [coming soon](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). The ZIP includes the .NET runtime, so you don't need to install .NET.
+Windows x64 only for now. macOS is [coming soon](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). The release includes the .NET runtime, so you don't need to install .NET. Choose the installer or the ZIP.
+
+### Installer (recommended)
+
+The installer needs no administrator rights and installs for your Windows account only. It needs [PowerShell 7.2 or newer](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows) (`winget install Microsoft.PowerShell`), which it checks first.
+
+1. Download **`HidStatusBridge-<version>-win-x64-setup.exe`** and its **`.sha256`** from **Assets** on the [latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest). Compare the hash with the `sha256:` digest beside the asset.
+
+   ```powershell
+   (Get-FileHash "$env:USERPROFILE\Downloads\HidStatusBridge-0.2.0-win-x64-setup.exe" -Algorithm SHA256).Hash
+   ```
+
+2. Run it. The installer is **unsigned**, so Windows SmartScreen may say "Windows protected your PC". Check the hash first, then choose **More info** and **Run anyway**.
+3. It installs under `%LOCALAPPDATA%\HidStatusBridge` (the layout in the [sign-in guide](docs/windows-launcher.md#prepare-a-versioned-installation)): the release goes to `versions\<version>`, `current` is a junction to it, and a scheduled task named `HidStatusBridge` runs `hidstatus-background.exe serve --wait-for-address --watchdog` hidden and without elevation. The task starts 30 seconds after sign-in and repeats every five minutes to restart a missing bridge. See [recovery behavior](docs/windows-launcher.md#recovery-behavior).
+4. A first install creates `config\bridge.json` on `127.0.0.1:8765` with **no devices selected**, so nothing is shared yet. Run `hidstatus.exe choices` from `%LOCALAPPDATA%\HidStatusBridge\current`, then follow [step 3 and 4 below](#install) to add `deviceIds` to that file. Restart the task afterwards.
+
+   ```powershell
+   $root = Join-Path $env:LOCALAPPDATA HidStatusBridge
+   & "$root\current\hidstatus.exe" choices
+   Stop-ScheduledTask HidStatusBridge; Start-ScheduledTask HidStatusBridge
+   ```
+
+The installer **never changes the firewall**. The bridge listens on loopback by default, which needs no rule. If you bind a LAN address for Home Assistant on another computer, add an inbound rule yourself, limited to the trusted client and the bridge port, for example `New-NetFirewallRule` as an administrator with `-LocalPort 8765 -RemoteAddress <client> -Program "%LOCALAPPDATA%\HidStatusBridge\current\hidstatus-background.exe"`. The API is unauthenticated.
+
+**Silent install and testing.** `HidStatusBridge-<version>-win-x64-setup.exe /VERYSILENT /TASKS=startnow` installs and starts it. `/DIR="C:\path"` chooses another folder, `/PORT=n` sets the port of a new config file and `/TASKNAME=HidStatusBridge-Test` registers a separately named task. Use all three with `/TASKS=""` to try the installer without touching a real bridge. Setup logs to `tools\install.log` in the install folder.
+
+**Uninstall** from **Settings > Apps**, or run `%LOCALAPPDATA%\HidStatusBridge\tools\unins000.exe`. It stops and removes the task and deletes the program files. It **keeps** `config` and `identity` unless you answer Yes to the prompt (or pass `/PURGEDATA` when silent), so a reinstall finds your settings and device IDs.
+
+### ZIP (manual)
 
 Run these steps in PowerShell as the Windows account that will run the bridge. Each release lives in its own folder under `versions`, and your settings live outside every release, so an upgrade never touches them.
 
@@ -94,11 +122,11 @@ Invoke-RestMethod http://127.0.0.1:8765/devices
 
 Open the [dashboard](http://127.0.0.1:8765/) for readings. If `/status` returns `[]`, check the USB connection and compare the config with `choices`. For an unlisted model, see the [mapping guide](docs/mapping.md). Press Ctrl+C to stop. Restart after changing your selection.
 
-**6. Optional: start at sign-in.** Follow [Start at sign-in](#start-at-sign-in-and-recover-from-failures) so the bridge runs hidden and restarts after a crash.
+**6. Optional: start at sign-in.** (The installer above does this for you.) Follow [Start at sign-in](#start-at-sign-in-and-recover-from-failures) so the bridge runs hidden and restarts after a crash.
 
 ## Start at sign-in and recover from failures
 
-This needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use v0.2.0 or newer, or the foreground run above. Use PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
+The installer already did all of this. For a ZIP install, this needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use v0.2.0 or newer, or the foreground run above. Use PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
 
 Stop any foreground bridge first, then run these from the folder you installed in step 2. They use the variables from [Install](#install).
 
@@ -118,7 +146,9 @@ More detail, backups and a test-task procedure are in the [Windows sign-in guide
 
 ## Upgrade
 
-Do not edit the installed release. Add the new version beside it, check your existing settings against it, switch, then verify. Rolling back is the same switch in reverse.
+**With the installer:** download and verify the newer `...-setup.exe` as in [Install](#installer-recommended) and run it. Choose the same folder (it is remembered). It stops the task, adds `versions\<new>` beside the old one, switches the `current` junction, then starts the task again if it was running. Your `config`, `identity` and every earlier version stay, so rolling back is the switch in step 5 below. Remove old versions with step 6 once the new one has survived a sign-in. To change a registered task's definition, uninstall and reinstall; the installer never replaces an existing task.
+
+**With the ZIP:** do not edit the installed release. Add the new version beside it, check your existing settings against it, switch, then verify. Rolling back is the same switch in reverse.
 
 ```powershell
 $old = '0.1.1'; $new = '0.2.0'      # the installed and the new version
