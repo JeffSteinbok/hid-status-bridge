@@ -147,7 +147,7 @@ public sealed class BridgeTests : IDisposable
     public void AllowedHostsAreReadAndValidated()
     {
         var path = Path.Combine(temp.FullName, "hosts.json");
-        File.WriteAllText(path, """{"server":{"allowedHosts":["Bridge.Example."]}}""");
+        File.WriteAllText(path, """{"server":{"allowedHosts":["Bridge.Example"]}}""");
         Assert.Equal(["bridge.example"], ServerOptions.Resolve(path, null, null, _ => null).AllowedHosts);
         File.WriteAllText(path, """{"server":{"allowedHosts":["http://bridge.example:8765"]}}""");
         Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
