@@ -12,6 +12,12 @@ public sealed class BridgeTests : IDisposable
     public void Dispose() => temp.Delete(true);
 
     [Fact]
+    public void AssemblyVersionUsesReleaseVersion()
+    {
+        Assert.Equal("0.1.0", typeof(ServerOptions).Assembly.GetName().Version!.ToString(3));
+    }
+
+    [Fact]
     public void VerifiedFieldsRoundTripToNormalizedStatus()
     {
         var template = new Catalog(bundled, null).Match(ups)!;

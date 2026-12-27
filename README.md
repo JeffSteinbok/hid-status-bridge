@@ -1,5 +1,7 @@
 # HidStatusBridge
 
+[![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases)
+
 **Read USB HID status from a local REST endpoint.** Connect a UPS to a Windows machine, run `hidstatus serve`, and poll `/status` for battery charge, runtime, voltage and measured power. No vendor service or cloud account required.
 
 [Quickstart](#quickstart) · [Device templates](templates) · [Configuration](docs/reference.md) · [Report a model](https://github.com/JeffSteinbok/hid-status-bridge/issues/new/choose) · [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases)
@@ -25,6 +27,8 @@ cd artifacts\app
 .\hidstatus.exe list
 .\hidstatus.exe serve
 ```
+
+Check the installed build with `.\hidstatus.exe version`. The published Windows ZIP contains the executable, schemas and bundled templates; it does not include or require a cloud account.
 
 Alternatively, when a Windows x64 ZIP is available under [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases), extract **the entire archive** and run the last two commands there. The self-contained ZIP includes the runtime, schemas and catalog.
 

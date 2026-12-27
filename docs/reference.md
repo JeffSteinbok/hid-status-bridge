@@ -1,6 +1,6 @@
 # Running HidStatusBridge
 
-`hidstatus --help` lists commands. Use `list` for inventory, `dump` for [masked diagnostics](mapping.md), and `validate [directory]` for offline catalog validation. `serve` loads the bundled catalog and per-user overrides once at startup.
+`hidstatus --help` lists commands. Use `version` to print the three-part release version, `list` for inventory, `dump` for [masked diagnostics](mapping.md), and `validate [directory]` for offline catalog validation. `serve` loads the bundled catalog and per-user overrides once at startup.
 
 ## REST
 

@@ -6,12 +6,19 @@ const string usage = """
     hidstatus validate [template-directory]
     hidstatus dump <interface-index> <decimal-feature-id> [--offset <payload-index>]
     hidstatus serve [--config <file>] [--bind <ip>] [--port <number>]
+    hidstatus version
     Dump reads one feature. Only mapped bytes and the optional single offset are visible.
     """;
 
 if (args is [] or ["--help"] or ["-h"])
 {
     Console.WriteLine(usage);
+    return 0;
+}
+
+if (args is ["version"] or ["--version"])
+{
+    Console.WriteLine(typeof(ServerOptions).Assembly.GetName().Version?.ToString(3) ?? "unknown");
     return 0;
 }
 
