@@ -185,11 +185,14 @@ $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -Run
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $sid
 $trigger.Delay = 'PT30S'
 $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)).Repetition
+# The logon repetition alone does not re-arm after a manual start and does not restart a killed bridge.
+# A separate time trigger that repeats indefinitely keeps starting a missing instance (IgnoreNew skips a running one).
+$repeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $action = New-ScheduledTaskAction -Execute "$current\hidstatus-background.exe" -WorkingDirectory $current `
     -Argument ('serve --wait-for-address --watchdog --config "' + $Config + '"')
-$plan = New-ScheduledTask -Action $action -Settings $settings -Trigger $trigger -Principal $principal
+$plan = New-ScheduledTask -Action $action -Settings $settings -Trigger @($trigger, $repeat) -Principal $principal
 if (!$Register) { return $plan }
 $link = Get-Item -LiteralPath $current
 if ($link.LinkType -ne 'Junction' -or (Split-Path $link.LinkTarget) -ne $versions -or

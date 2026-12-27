@@ -40,13 +40,16 @@ try {
     & $manage @settings -Activate 1.2.4 -ExpectedCurrent 1.2.3
     if ((& "$root\current\hidstatus.exe" version) -ne '1.2.4') { throw 'Upgrade failed' }
     $plan = & $manage @settings
+    $logon = @($plan.Triggers) | Where-Object { $_.CimClass.CimClassName -match 'Logon' }
+    $timer = @($plan.Triggers) | Where-Object { $_.CimClass.CimClassName -match 'Time' }
     if ($plan.Actions.Execute -ne "$root\current\hidstatus-background.exe" -or
         $plan.Actions.Arguments -ne ('serve --wait-for-address --watchdog --config "' + $config + '"') -or
         $plan.Settings.RestartCount -ne 10 -or $plan.Settings.RestartInterval -ne 'PT1M' -or
         $plan.Settings.ExecutionTimeLimit -ne 'PT0S' -or $plan.Settings.MultipleInstances -ne 'IgnoreNew' -or
         $plan.Settings.StopIfGoingOnBatteries -or $plan.Settings.DisallowStartIfOnBatteries -or
         $plan.Principal.LogonType -ne 'Interactive' -or $plan.Principal.RunLevel -ne 'Limited' -or
-        $plan.Triggers.Delay -ne 'PT30S' -or $plan.Triggers.Repetition.Interval -ne 'PT5M') {
+        @($plan.Triggers).Count -ne 2 -or $logon.Delay -ne 'PT30S' -or $logon.Repetition.Interval -ne 'PT5M' -or
+        !$timer -or $timer.Repetition.Interval -ne 'PT5M' -or $timer.Repetition.Duration -or $timer.Delay) {
         throw 'Unexpected task plan'
     }
     $hostPath = $plan.Actions.Execute
