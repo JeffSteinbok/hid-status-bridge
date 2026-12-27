@@ -197,7 +197,16 @@ public sealed class BridgeTests : IDisposable
         using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
         using var page = await client.GetAsync("/");
         Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("Device status", await page.Content.ReadAsStringAsync());
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("Device status", html);
+        foreach (var route in new[] { "/favicon.ico", "/favicon-16.png", "/favicon-32.png", "/apple-touch-icon.png" })
+        {
+            Assert.Contains($"href=\"{route}\"", html);
+            using var icon = await client.GetAsync(route);
+            Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
+            Assert.Equal(route.EndsWith(".ico") ? "image/x-icon" : "image/png", icon.Content.Headers.ContentType?.MediaType);
+            Assert.True((await icon.Content.ReadAsByteArrayAsync()).Length > 100);
+        }
         var devices = JsonNode.Parse(await client.GetStringAsync("/devices"))!;
         Assert.Equal(8, devices[0]!["featureIds"]![0]!.GetValue<int>());
         var body = await client.GetStringAsync("/status");
