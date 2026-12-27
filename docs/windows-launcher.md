@@ -78,13 +78,42 @@ devices over two poll intervals. When Home Assistant is already polling, use its
 existing updates and confirm identity continuity without adding another poller.
 Keep the old installation until the next sign-in has also succeeded.
 
+## Validate without touching a running bridge
+
+Use a separate task name, root, configuration and loopback port. `-TaskName` accepts
+`HidStatusBridge` or `HidStatusBridge-<name>`, so a test task never replaces the real one.
+Use an empty `deviceIds` list unless the test needs that device. Remove the test task with
+`Unregister-ScheduledTask -TaskName HidStatusBridge-Test -Confirm:$false` when finished.
+Identity and logs are per-profile paths, not per-root, so a test shares the real bridge ID.
+
+## Backups and old startup
+
+Before any cutover, copy launchers, settings and the current version. Nothing is stopped or
+changed. Each run creates a new `$root\backups\<time>-<id>` folder with a hash manifest and an
+exported task, if one exists. Backups are never deleted or overwritten by the helper.
+
+```powershell
+& $manage -Config $config -Backup -Launcher "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Old.vbs"
+```
+
+To return to the old startup, disable the task, stop the bridge, then restore. The helper
+checks every saved hash first and refuses to replace a different launcher. A replaced settings
+file is renamed beside the original with `.replaced-<time>`. It does not alter the task or junction.
+
+```powershell
+& $manage -Config $config -Restore "$root\backups\<folder>"
+```
+
 ## Recovery behavior
 
 - Task Scheduler runs the console-free host with limited privileges 30 seconds
-  after login. It ignores duplicate starts, permits battery operation, has no
-  execution deadline and requests ten one-minute retries after failure. A repeating
-  five-minute trigger also starts a missing instance. Disable the task before
-  stopping it for maintenance.
+  after login. It ignores duplicate starts, permits battery operation and has no
+  execution deadline. A repeating five-minute trigger starts a missing instance.
+  The repetition is the only restart mechanism that works after the bridge exits:
+  Task Scheduler's own retry setting did not restart a process that exited with
+  a non-zero code, including 70, when tested on Windows 11. Expect a restart
+  within five minutes after a crash, an exit or a stop. Disable the task before
+  stopping it for maintenance, or the next repetition starts it again.
 - `serve --wait-for-address` waits up to two minutes for a specific network address.
   Loopback and wildcard binds start immediately. It never substitutes another address.
 - `--watchdog` arms one timer only during an active device scan on any device route.
