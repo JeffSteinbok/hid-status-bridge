@@ -32,7 +32,7 @@ Check the installed build with `.\hidstatus.exe version`. The published Windows 
 
 Alternatively, when a Windows x64 ZIP is available under [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases), extract **the entire archive** and run the last two commands there. The self-contained ZIP includes the runtime, schemas and catalog.
 
-From a second terminal:
+Open [the dashboard](http://127.0.0.1:8765/) to see current readings. It refreshes every 30 seconds while visible. To query the same data from a second terminal, run the following commands.
 
 ```powershell
 $ups = Invoke-RestMethod http://127.0.0.1:8765/status

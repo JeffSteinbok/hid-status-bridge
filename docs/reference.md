@@ -6,6 +6,7 @@
 
 | GET route | Successful response |
 | --- | --- |
+| `/` | Responsive dashboard with manual refresh and 30-second polling while visible. Uses local assets only. |
 | `/devices` | Array of interface metadata, including unmatched interfaces. Protected collections can have null usage/length and an empty feature list. |
 | `/status` | Array of [normalized status objects](../schemas/status.schema.json), one per matching interface. No match gives `[]`. |
 

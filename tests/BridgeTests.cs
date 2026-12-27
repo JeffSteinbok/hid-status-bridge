@@ -157,6 +157,9 @@ public sealed class BridgeTests : IDisposable
             new Catalog(bundled, null), log, null);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
+        using var page = await client.GetAsync("/");
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Device status", await page.Content.ReadAsStringAsync());
         var devices = JsonNode.Parse(await client.GetStringAsync("/devices"))!;
         Assert.Equal(8, devices[0]!["featureIds"]![0]!.GetValue<int>());
         var body = await client.GetStringAsync("/status");

@@ -28,6 +28,9 @@ public static class Rest
             log.Failed(error);
             return Results.Problem("Device operation failed.").ExecuteAsync(context);
         }));
+        using var reader = new StreamReader(typeof(Rest).Assembly.GetManifestResourceStream("status.html")!);
+        var page = reader.ReadToEnd();
+        app.MapGet("/", () => Results.Content(page, "text/html"));
         app.MapGet("/devices", () => platform.Discover().Select(d => d.Info).ToArray());
         var gate = new SemaphoreSlim(1);
         app.MapGet("/status", async () =>
