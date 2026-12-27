@@ -30,7 +30,7 @@ See the [model guide](elgato-stream-deck-mk2.md) for display geometry and the co
 
 ## CyberPower CP1500PFCLCDa
 
-See the [verified template](../templates/cyberpower-cp1500pfclcda.json), [synthetic feature bytes](../fixtures/reports.json) and [expected status](../fixtures/status.json).
+The [Windows hardware check](https://github.com/JeffSteinbok/hid-status-bridge/pull/1) returned all 11 attributes for this model. Other models sharing the same IDs need independent verification. See the [verified template](../templates/cyberpower-cp1500pfclcda.json), [synthetic feature bytes](../fixtures/reports.json) and [expected status](../fixtures/status.json).
 
 | Feature | Payload |
 | --- | --- |
