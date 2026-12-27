@@ -11,9 +11,21 @@
     "properties": {
       "id": { "type": "integer", "minimum": 0, "maximum": 255 },
       "offset": { "type": "integer", "minimum": 1, "maximum": 65533 },
-      "type": { "enum": ["u8", "u16le", "bit"] },
+      "type": { "enum": ["u8", "u16le", "i32le", "bit"] },
+      "lengthPrefixed": { "type": "boolean" },
+      "minimum": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
       "bit": { "type": "integer", "minimum": 0, "maximum": 7 }
     },
+    "allOf": [
+      {
+        "if": { "required": ["lengthPrefixed"], "properties": { "lengthPrefixed": { "const": true } } },
+        "then": { "properties": { "offset": { "minimum": 2 } } }
+      },
+      {
+        "if": { "properties": { "type": { "const": "i32le" } } },
+        "then": { "properties": { "offset": { "maximum": 65531 } } }
+      }
+    ],
     "if": { "properties": { "type": { "const": "bit" } } },
     "then": { "required": ["bit"] },
     "else": { "not": { "required": ["bit"] } }
