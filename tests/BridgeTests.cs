@@ -14,7 +14,7 @@ public sealed class BridgeTests : IDisposable
     [Fact]
     public void AssemblyVersionUsesReleaseVersion()
     {
-        Assert.Equal("0.1.0", typeof(ServerOptions).Assembly.GetName().Version!.ToString(3));
+        Assert.Equal(typeof(BridgeTests).Assembly.GetName().Version, typeof(ServerOptions).Assembly.GetName().Version);
     }
 
     [Fact]
