@@ -41,6 +41,20 @@ public static class Rest
         using var reader = new StreamReader(typeof(Rest).Assembly.GetManifestResourceStream("status.html")!);
         var page = reader.ReadToEnd();
         app.MapGet("/", () => Results.Content(page, "text/html"));
+        foreach (var (route, name, type) in new[]
+        {
+            ("/favicon.ico", "favicon.ico", "image/x-icon"),
+            ("/favicon-16.png", "favicon-16.png", "image/png"),
+            ("/favicon-32.png", "favicon-32.png", "image/png"),
+            ("/apple-touch-icon.png", "apple-touch-icon.png", "image/png")
+        })
+        {
+            using var stream = typeof(Rest).Assembly.GetManifestResourceStream("assets/" + name)!;
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            var bytes = copy.ToArray();
+            app.MapGet(route, () => Results.Bytes(bytes, type));
+        }
         var gate = new SemaphoreSlim(1);
         var identity = new Lazy<BridgeIdentity>(() => new(identityDirectory ?? DeviceSelection.Profile));
         var allowed = options.DeviceIds.ToHashSet(StringComparer.Ordinal);

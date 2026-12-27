@@ -8,7 +8,7 @@
 
 **Read USB HID status from a local REST endpoint.** Connect a UPS or Stream Deck to a Windows PC and choose which devices to share. Check readings in the dashboard or request normalized JSON from the API. No vendor service or cloud account required.
 
-[Quickstart](#quickstart) · [Compatibility](#compatibility) · [Device templates](templates) · [Configuration](#configuration) · [Latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest)
+[Quickstart](#quickstart) · [Compatibility](#compatibility) · [Supported devices](docs/supported-devices.md) · [Device templates](templates) · [Configuration](#configuration) · [Latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest)
 
 ```mermaid
 flowchart TD
@@ -108,10 +108,7 @@ For a portable installation, follow these steps.
 
 ### Verified devices
 
-| Model | USB VID:PID | HID usage page | Verified readings |
-| --- | --- | --- | --- |
-| CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
-| Elgato Stream Deck MK.2 ([template](templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
+See [supported devices](docs/supported-devices.md) for the verified models, identifiers, capabilities and templates: CyberPower CP1500PFCLCDa and Elgato Stream Deck MK.2.
 
 `hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Check the [mapping](docs/mapping.md) against your device display, settings or specifications before relying on the readings.
 
