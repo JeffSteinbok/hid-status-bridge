@@ -10,7 +10,8 @@ namespace HidStatusBridge;
 public static class Rest
 {
     public static WebApplication Build(ServerOptions options, IHidPlatform platform, Catalog catalog,
-        BridgeLog log, Action<IServiceCollection>? configureService)
+        BridgeLog log, Action<IServiceCollection>? configureService,
+        string? identityDirectory = null, TimeProvider? clock = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -33,11 +34,25 @@ public static class Rest
         app.MapGet("/", () => Results.Content(page, "text/html"));
         app.MapGet("/devices", () => platform.Discover().Select(d => d.Info).ToArray());
         var gate = new SemaphoreSlim(1);
-        app.MapGet("/status", async () =>
+        var identity = new Lazy<BridgeIdentity>(() => new(identityDirectory ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "HidStatusBridge", "identity")));
+        app.MapGet("/status", (HttpResponse response) => Poll(response, false));
+        app.MapGet("/v1/snapshot", (HttpResponse response) => Poll(response, true));
+
+        async Task<IResult> Poll(HttpResponse response, bool snapshot)
         {
-            if (!await gate.WaitAsync(0)) return Results.StatusCode(429);
+            response.Headers.CacheControl = "no-store";
+            if (!await gate.WaitAsync(0))
+            {
+                response.Headers.RetryAfter = Snapshot.PollSeconds.ToString();
+                return Results.StatusCode(429);
+            }
             try
             {
+                if (snapshot)
+                    return Results.Ok(Snapshot.Read(platform, catalog, identity.Value, log, clock ?? TimeProvider.System));
+
                 var statuses = new List<Status>();
                 foreach (var device in platform.Discover())
                     if (catalog.Match(device.Info) is { } template)
@@ -45,7 +60,7 @@ public static class Rest
                 return Results.Ok(statuses);
             }
             finally { gate.Release(); }
-        });
+        }
         app.Lifetime.ApplicationStarted.Register(() =>
             log.Started(options.Port, IPAddress.IsLoopback(options.BindAddress)));
         return app;

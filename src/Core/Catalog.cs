@@ -52,6 +52,7 @@ public sealed class Catalog
                     new JsonDocumentOptions { AllowDuplicateProperties = false });
                 Documents.Validate("template", node);
                 var item = node!.Deserialize<Template>(Documents.Json)!;
+                EntityMetadata.Validate(item);
                 var key = (item.Vid, item.Pid, item.UsagePage);
                 if (!seen.Add(key)) throw new InvalidDataException($"Duplicate device match {key}.");
                 entries[key] = item;

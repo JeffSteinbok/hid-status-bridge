@@ -13,12 +13,17 @@ public interface IHidPlatform
 public interface IHidInterface
 {
     Device Info { get; }
+    // Private input to bridge identity only. Never include in Device or Status.
+    string? ReadSerial() => null;
     byte[] ReadFeature(byte id);
 }
 
-public record Field(byte Id, int Offset, string Type, int? Bit);
+public record Field(byte Id, int Offset, string Type, int? Bit, bool LengthPrefixed = false, int? Minimum = null);
 public record Template(string Vendor, string Model, string Vid, string Pid, int UsagePage,
-    Dictionary<string, Field> Reports);
+    Dictionary<string, Field> Reports)
+{
+    public Dictionary<string, EntityHint>? Entities { get; init; }
+}
 public record Status(string Vendor, string Model, string Vid, string Pid,
     Dictionary<string, object> Attributes, List<string> Unavailable);
 
@@ -38,24 +43,35 @@ public static class Reports
             }
             foreach (var (name, field) in group)
             {
-                if (data.Length < field.Offset + Width(field) || data[0] != field.Id)
+                if (data.Length < field.Offset + Width(field) || data[0] != field.Id ||
+                    (field.LengthPrefixed && data[field.Offset - 1] != Width(field)))
                 {
                     status.Unavailable.Add(name);
                     continue;
                 }
-                status.Attributes[name] = field.Type switch
+                object value = field.Type switch
                 {
                     "u8" => data[field.Offset],
                     "u16le" => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(field.Offset)),
+                    "i32le" => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(field.Offset)),
                     "bit" => (data[field.Offset] & (1 << field.Bit!.Value)) != 0,
                     _ => throw new InvalidDataException("Unknown field type.")
                 };
+                if (field.Minimum is int minimum && Convert.ToInt32(value) < minimum)
+                    status.Unavailable.Add(name);
+                else
+                    status.Attributes[name] = value;
             }
         }
         return status;
     }
 
-    private static int Width(Field field) => field.Type == "u16le" ? 2 : 1;
+    private static int Width(Field field) => field.Type switch
+    {
+        "i32le" => 4,
+        "u16le" => 2,
+        _ => 1
+    };
 
     public static string[] Mask(byte id, byte[] data, Template? template, int? sampleOffset)
     {

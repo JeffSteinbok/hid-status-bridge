@@ -8,6 +8,7 @@ public sealed class BridgeTests : IDisposable
     private readonly DirectoryInfo temp = Directory.CreateTempSubdirectory();
     private readonly string bundled = Documents.Bundled("templates");
     private readonly Device ups = new(0, "0x0764", "0x0601", 132, 4, 5, [8, 11]);
+    private readonly Device deck = new(1, "0x0FD9", "0x0080", 12, 1, 32, [8, 10]);
 
     public void Dispose() => temp.Delete(true);
 
@@ -18,10 +19,15 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
-    public void VerifiedFieldsRoundTripToNormalizedStatus()
+    public void VerifiedFieldsRoundTripToNormalizedStatus() => VerifyFixture(ups, "");
+
+    [Fact]
+    public void StreamDeckFieldsRoundTripToNormalizedStatus() => VerifyFixture(deck, "elgato-");
+
+    private void VerifyFixture(Device device, string prefix)
     {
-        var template = new Catalog(bundled, null).Match(ups)!;
-        var reports = JsonSerializer.Deserialize<Dictionary<byte, string>>(Fixture("reports"))!;
+        var template = new Catalog(bundled, null).Match(device)!;
+        var reports = JsonSerializer.Deserialize<Dictionary<byte, string>>(Fixture(prefix + "reports"))!;
         var status = Reports.Decode(template, id =>
         {
             Assert.True(reports.Remove(id, out var hex));
@@ -30,7 +36,33 @@ public sealed class BridgeTests : IDisposable
         Assert.Empty(reports);
         var node = JsonSerializer.SerializeToNode(status, Documents.Json);
         Documents.Validate("status", node);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fixture("status")), node));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fixture(prefix + "status")), node));
+    }
+
+    [Theory]
+    [InlineData("0A0400000000", 0)]
+    [InlineData("0A042C010000", 300)]
+    [InlineData("0A04FFFFFFFF", null)]
+    [InlineData("0A04000000", null)]
+    [InlineData("0A0000000000", null)]
+    [InlineData("090400000000", null)]
+    public void SleepTimeoutRequiresValidDuration(string hex, int? expected)
+    {
+        var catalog = new Catalog(bundled, null);
+        Assert.Null(catalog.Match(deck with { UsagePage = 1 }));
+        var status = Reports.Decode(catalog.Match(deck)!,
+            id => id == 10 ? Convert.FromHexString(hex) : [], _ => Assert.Fail());
+        const string key = "sleepTimeoutSeconds";
+        Assert.Equal(expected, status.Attributes.GetValueOrDefault(key));
+        Assert.Equal(expected is null, status.Unavailable.Contains(key));
+    }
+
+    [Fact]
+    public void TimeoutMaskExposesOnlyIdAndFourValueBytes()
+    {
+        var template = new Catalog(bundled, null).Match(deck);
+        Assert.Equal(["0A", "**", "2C", "01", "00", "00", "**"],
+            Reports.Mask(10, [10, 4, 44, 1, 0, 0, 255], template, null));
     }
 
     private static string Fixture(string name) =>
@@ -83,6 +115,8 @@ public sealed class BridgeTests : IDisposable
     [InlineData("{}", "vendor")]
     [InlineData("""{"value":{"id":256,"type":"u8","offset":1}}""", "id")]
     [InlineData("""{"value":{"id":1,"type":"bit","offset":1}}""", "bit")]
+    [InlineData("""{"value":{"id":1,"type":"i32le","offset":1,"lengthPrefixed":true}}""", "offset")]
+    [InlineData("""{"value":{"id":1,"type":"i32le","offset":65532}}""", "offset")]
     public void SchemaErrorsIdentifyBadFields(string json, string field)
     {
         var error = Assert.Throws<InvalidDataException>(() =>

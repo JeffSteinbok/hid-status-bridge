@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "bridgeId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "sampledAt": "2026-01-01T00:00:00+00:00",
+  "expiresAt": "2026-01-01T00:01:30+00:00",
+  "stale": false,
+  "pollIntervalSeconds": 30,
+  "devices": [
+    {
+      "deviceId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "ambiguous": false,
+      "manufacturer": "CyberPower",
+      "model": "CP1500PFCLCDa",
+      "templateId": "0x0764:0x0601:132",
+      "suggestedName": "CyberPower CP1500PFCLCDa bbbbbb",
+      "available": true,
+      "fields": {
+        "batteryPercent": {
+          "type": "integer",
+          "value": 90,
+          "available": true,
+          "entity": {
+            "name": "Battery",
+            "platform": "sensor",
+            "unit": "%",
+            "deviceClass": "battery",
+            "stateClass": "measurement",
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "runtimeSeconds": {
+          "type": "integer",
+          "value": 900,
+          "available": true,
+          "entity": {
+            "name": "Remaining runtime",
+            "platform": "sensor",
+            "unit": "s",
+            "deviceClass": "duration",
+            "stateClass": "measurement",
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "acPowerConnected": {
+          "type": "boolean",
+          "value": true,
+          "available": true,
+          "entity": {
+            "name": "AC power",
+            "platform": "binary_sensor",
+            "unit": null,
+            "deviceClass": "power",
+            "stateClass": null,
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "batteryCharging": {
+          "type": "boolean",
+          "value": true,
+          "available": true,
+          "entity": {
+            "name": "Charging",
+            "platform": "binary_sensor",
+            "unit": null,
+            "deviceClass": "battery_charging",
+            "stateClass": null,
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "batteryFull": {
+          "type": "boolean",
+          "value": false,
+          "available": true,
+          "entity": {
+            "name": "Battery full",
+            "platform": "binary_sensor",
+            "unit": null,
+            "deviceClass": null,
+            "stateClass": null,
+            "category": null,
+            "icon": "mdi:battery",
+            "iconOn": "mdi:battery-check",
+            "iconOff": "mdi:battery-outline",
+            "zeroMeansDisabled": false
+          }
+        },
+        "belowCapacity": {
+          "type": "boolean",
+          "value": false,
+          "available": true,
+          "entity": {
+            "name": "Low battery",
+            "platform": "binary_sensor",
+            "unit": null,
+            "deviceClass": "battery",
+            "stateClass": null,
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "inputVoltage": {
+          "type": "integer",
+          "value": 120,
+          "available": true,
+          "entity": {
+            "name": "Input voltage",
+            "platform": "sensor",
+            "unit": "V",
+            "deviceClass": "voltage",
+            "stateClass": "measurement",
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "outputVoltage": {
+          "type": "integer",
+          "value": 121,
+          "available": true,
+          "entity": {
+            "name": "Output voltage",
+            "platform": "sensor",
+            "unit": "V",
+            "deviceClass": "voltage",
+            "stateClass": "measurement",
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "loadPercent": {
+          "type": "integer",
+          "value": 32,
+          "available": true,
+          "entity": {
+            "name": "Load",
+            "platform": "sensor",
+            "unit": "%",
+            "deviceClass": null,
+            "stateClass": "measurement",
+            "category": null,
+            "icon": "mdi:gauge",
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "nominalWatts": {
+          "type": "integer",
+          "value": 1000,
+          "available": true,
+          "entity": {
+            "name": "Rated power",
+            "platform": "sensor",
+            "unit": "W",
+            "deviceClass": "power",
+            "stateClass": null,
+            "category": "diagnostic",
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        },
+        "outputWatts": {
+          "type": "integer",
+          "value": 320,
+          "available": true,
+          "entity": {
+            "name": "Output power",
+            "platform": "sensor",
+            "unit": "W",
+            "deviceClass": "power",
+            "stateClass": "measurement",
+            "category": null,
+            "icon": null,
+            "iconOn": null,
+            "iconOff": null,
+            "zeroMeansDisabled": false
+          }
+        }
+      }
+    }
+  ]
+}
