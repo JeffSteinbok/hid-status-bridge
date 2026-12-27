@@ -25,4 +25,4 @@ Run git @('switch','-c',"release/$next")
 Set-Content $file ($text.Replace("<Version>$v</Version>", "<Version>$next</Version>")) -NoNewline -Encoding utf8
 Run git @('commit','-m',"Release $next",'--',$file)
 Run git @('push','--no-follow-tags','-u','origin','HEAD')
-Run gh @('pr','create','--base','main','--title',"Release $next",'--body','Version-only bump. Merge after CI to publish the Windows ZIP.')
+Run gh @('pr','create','--base','main','--title',"Release $next",'--body','Version-only bump. Merge after CI, then run the Publish release workflow to create a draft.')
