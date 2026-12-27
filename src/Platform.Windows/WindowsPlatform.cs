@@ -42,6 +42,15 @@ public sealed class WindowsPlatform : IHidPlatform
             }
         }
 
+        public string? ReadSerial()
+        {
+            try { return device.GetSerialNumber(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                return null;
+            }
+        }
+
         public byte[] ReadFeature(byte id)
         {
             if (!Info.FeatureIds.Contains(id) || Info.FeatureLength is not > 0)

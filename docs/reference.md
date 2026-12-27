@@ -9,8 +9,9 @@
 | `/` | Responsive dashboard with manual refresh and 30-second polling while visible. Uses local assets only. |
 | `/devices` | Array of interface metadata, including unmatched interfaces. Protected collections can have null usage/length and an empty feature list. |
 | `/status` | Array of [normalized status objects](../schemas/status.schema.json), one per matching interface. No match gives `[]`. |
+| `/v1/snapshot` | [Versioned discovery and readings](snapshot.md) for one shared Home Assistant poll. |
 
-Each status contains `vendor`, `model`, `vid`, `pid`, a dictionary of numeric or boolean `attributes`, and the names of `unavailable` fields. Missing, short or mismatched reports do **not** become zero readings. See the [full example](../fixtures/status.json). Model names come from the template, not a device identity check. Multiple identical units have no persistent identifier or guaranteed ordering.
+Each status contains `vendor`, `model`, `vid`, `pid`, a dictionary of numeric or boolean `attributes`, and the names of `unavailable` fields. Missing, short or mismatched reports do **not** become zero readings. See the [full example](../fixtures/status.json). Model names come from the template, not a device identity check. On this legacy route, multiple identical units have no persistent identifier or guaranteed ordering.
 
 Reads are synchronous hardware queries on demand. Avoid tight polling; start with one request every 30 seconds. A concurrent status request can return 429; back off and retry. A failed discovery can return 500. There is no report-writing, raw report endpoint, authentication or built-in TLS.
 
