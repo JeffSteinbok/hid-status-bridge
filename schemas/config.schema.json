@@ -4,6 +4,11 @@
   "additionalProperties": false,
   "required": ["server"],
   "properties": {
+    "deviceIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 32, "maxLength": 32, "pattern": "^[0-9a-f]{32}$" }
+    },
     "templateDirectory": { "type": "string", "pattern": "\\S" },
     "server": {
       "type": "object",

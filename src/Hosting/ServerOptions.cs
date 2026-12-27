@@ -8,6 +8,8 @@ namespace HidStatusBridge;
 
 public record ServerOptions(IPAddress BindAddress, int Port, string? TemplateDirectory = null)
 {
+    public IReadOnlyList<string> DeviceIds { get; init; } = [];
+
     private static JsonNode Read(string file)
     {
         var text = File.ReadAllText(file);
@@ -22,7 +24,12 @@ public record ServerOptions(IPAddress BindAddress, int Port, string? TemplateDir
                     .Build().Deserialize<object>(text)),
                 _ => throw new InvalidDataException("Use a .json, .yaml or .yml config.")
             };
-            Documents.Validate("config", node);
+            try { Documents.Validate("config", node); }
+            catch (InvalidDataException) when (node is JsonObject obj && obj.ContainsKey("deviceIds"))
+            {
+                // Schema errors can include the rejected value. Keep local IDs out of diagnostics.
+                throw new InvalidDataException("Invalid config. Check server settings and deviceIds (unique 32-character lowercase hex strings).");
+            }
             if (node!["server"]!["bindAddress"] is { } address) ParseAddress(address.ToString());
             return node;
         }
@@ -58,6 +65,9 @@ public record ServerOptions(IPAddress BindAddress, int Port, string? TemplateDir
             templates = Path.GetFullPath(path.ToString(), Path.GetDirectoryName(Path.GetFullPath(file!))!);
         if (templates != null && !Directory.Exists(templates))
             throw new InvalidDataException("templateDirectory must point to an existing directory.");
-        return new(ParseAddress(address), value, templates);
+        return new(ParseAddress(address), value, templates)
+        {
+            DeviceIds = config?["deviceIds"]?.Deserialize<string[]>() ?? []
+        };
     }
 }

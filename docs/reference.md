@@ -7,29 +7,43 @@
 | GET route | Successful response |
 | --- | --- |
 | `/` | Responsive dashboard with manual refresh and 30-second polling while visible. Uses local assets only. |
-| `/devices` | Array of interface metadata, including unmatched interfaces. Protected collections can have null usage/length and an empty feature list. |
-| `/status` | Array of [normalized status objects](../schemas/status.schema.json), one per matching interface. No match gives `[]`. |
+| `/devices` | Selected interfaces only. Indexes are local to this response. Use CLI `list` for dump indexes. |
+| `/status` | Array of [normalized status objects](../schemas/status.schema.json), one per selected interface. No match gives `[]`. |
 | `/v1/snapshot` | [Versioned discovery and readings](snapshot.md) for one shared Home Assistant poll. |
 
 Each status contains `vendor`, `model`, `vid`, `pid`, a dictionary of numeric or boolean `attributes`, and the names of `unavailable` fields. Missing, short or mismatched reports do **not** become zero readings. See the [full example](../fixtures/status.json). Model names come from the template, not a device identity check. On this legacy route, multiple identical units have no persistent identifier or guaranteed ordering.
 
 Reads are synchronous hardware queries on demand. Avoid tight polling; start with one request every 30 seconds. A concurrent status request can return 429; back off and retry. A failed discovery can return 500. There is no report-writing, raw report endpoint, authentication or built-in TLS.
 
+## Select devices
+
+**Upgrade:** Stop the previous host before editing its configuration. Preserve the same Windows account and `%LOCALAPPDATA%\HidStatusBridge\identity` directory. A missing config, a legacy file without `deviceIds`, or an empty array shares nothing. Restart after editing. Remove an ID and restart to revoke access. Clear previously exported data separately in downstream clients.
+
+1. Run `.\hidstatus.exe choices` locally as the serving user. Use `choices --config bridge.yaml` if the file specifies a custom catalog. For full local discovery use `list`. Neither command reads telemetry.
+2. Copy each desired `deviceId` into the top-level array. Keep IDs private. The following example uses an invented UPS ID. See [YAML](../README.md#configuration) or the equivalent JSON below.
+3. Start `.\hidstatus.exe serve --config bridge.json` and verify `/devices` before enabling clients. Use the matching filename for YAML. For a service, perform selection under its account first.
+
+Every ID must be a unique string of exactly 32 lowercase hexadecimal characters. Quote IDs in YAML. Invalid selections stop startup. Unknown or disconnected IDs match nothing. Units with missing or ambiguous serials show `deviceId: null` in local choices and cannot be shared. Matching reads identity metadata locally before any feature reads. The bridge never selects by model, enumeration order or USB port. Only use hardware with truthful unique serials. See [identity limitations](snapshot.md).
+
 ## Settings
 
 Pass `--config` explicitly. `.json`, `.yml` and `.yaml` follow the same [configuration schema](../schemas/config.schema.json) with case-sensitive keys. For example:
 
 ```json
-{ "server": { "bindAddress": "127.0.0.1", "port": 8765 } }
+{
+  "server": { "bindAddress": "127.0.0.1", "port": 8765 },
+  "deviceIds": ["0123456789abcdef0123456789abcdef"]
+}
 ```
 
 | Key | Environment | CLI | Default |
 | --- | --- | --- | --- |
+| `deviceIds` | — | — | `[]` |
 | `server.bindAddress` | `HIDSTATUS_SERVER_BINDADDRESS` | `--bind` | `127.0.0.1` |
 | `server.port` | `HIDSTATUS_SERVER_PORT` | `--port` | `8765` |
 | `templateDirectory` | `HIDSTATUS_TEMPLATEDIRECTORY` | `--templates` | Per-user templates |
 
-To use a separate local catalog, add `templateDirectory: ./local` alongside `server` in YAML. The directory must exist. Relative paths in the file resolve beside that file. CLI and environment paths resolve from the working directory. This replaces the user layer for `serve` only. Bundled mappings remain available. Use `validate ./local` to check your files. Standalone `dump` uses the default user layer.
+To use a separate local catalog, add `templateDirectory: ./local` alongside `server` in YAML. The directory must exist. Relative paths in the file resolve beside that file. CLI and environment paths resolve from the working directory. This replaces the user layer for `serve` and `choices`. Bundled mappings remain available. Use `validate ./local` to check your files. Standalone `dump` uses the default user layer.
 
 CLI overrides environment, then file, then defaults. Use an IP literal (not a hostname or URL) and an integer port from 1 to 65535. For example, `hidstatus serve --config bridge.yaml --bind ::1 --port 9123` listens on IPv6 loopback. Wildcards like `0.0.0.0` expose device inventory and status to other machines; use loopback behind an authenticated reverse proxy instead.
 

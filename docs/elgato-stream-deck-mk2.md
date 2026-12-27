@@ -1,11 +1,11 @@
 # Elgato Stream Deck MK.2
 
-The [bundled template](../templates/elgato-stream-deck-mk2.json) reads the configured sleep timeout and display geometry. It cannot tell whether the display is currently asleep. It reads no button events, images or serial numbers.
+The [bundled template](../templates/elgato-stream-deck-mk2.json) reads the configured sleep timeout and display geometry. It cannot tell whether the display is currently asleep. It reads no button events or images. The bridge uses the serial locally for device selection.
 
 ## Check your device on Windows
 
 1. Run `hidstatus list`. Look for VID `0x0FD9`, PID `0x0080`, usage page 12, usage 1 and advertised feature IDs 8 and 10. The tested interface has a maximum feature length of 32 bytes. Other Stream Deck variants can have different IDs.
-2. Run `hidstatus validate` and start `hidstatus serve`. If the server was running during an upgrade, restart it to load the new template.
+2. Run `hidstatus validate`, [select the Stream Deck](reference.md#select-devices) and start `hidstatus serve --config bridge.yaml`. If the server was running during an upgrade, restart it to load the new template.
 3. From a second PowerShell window, select the device by VID and PID. Other devices can appear in any order.
 
 ```powershell

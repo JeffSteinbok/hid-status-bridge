@@ -179,6 +179,7 @@ public sealed class BridgeTests : IDisposable
     private sealed class FixturePlatform(Device device) : IHidPlatform, IHidInterface
     {
         public Device Info => device;
+        public string ReadSerial() => "synthetic";
         public IEnumerable<IHidInterface> Discover() => [this];
         public byte[] ReadFeature(byte id) => id == 8 ? [8, 70, 60, 0] : throw new IOException("private-path");
     }
@@ -187,8 +188,11 @@ public sealed class BridgeTests : IDisposable
     public async Task LoopbackRoutesExposeMetadataAndStatusButNotDiagnostics()
     {
         using var log = new BridgeLog(temp.FullName);
-        await using var app = Rest.Build(new(IPAddress.Loopback, 0), new FixturePlatform(ups),
-            new Catalog(bundled, null), log, null);
+        var platform = new FixturePlatform(ups);
+        var catalog = new Catalog(bundled, null);
+        var id = DeviceSelection.Choices(platform, catalog, temp.FullName).Single().DeviceId!;
+        await using var app = Rest.Build(new(IPAddress.Loopback, 0) { DeviceIds = [id] },
+            platform, catalog, log, null, temp.FullName);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
         using var page = await client.GetAsync("/");

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases)
 
-**Read USB HID status from a local REST endpoint.** Connect a UPS to a Windows machine, run `hidstatus serve`, and poll `/status` for battery charge, runtime, voltage and measured power. No vendor service or cloud account required.
+**Read USB HID status from a local REST endpoint.** Connect a UPS to a Windows machine, [select a device](#configuration), run `hidstatus serve --config bridge.yaml`, and poll `/status` for battery charge, runtime, voltage and measured power. No vendor service or cloud account required.
 
 [Quickstart](#quickstart) · [Compatibility](#compatibility) · [Device templates](templates) · [Configuration](docs/reference.md) · [Report a model](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) · [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases)
 
@@ -25,12 +25,14 @@ cd hid-status-bridge
 dotnet publish src\CLI -c Release -o artifacts\app
 cd artifacts\app
 .\hidstatus.exe list
-.\hidstatus.exe serve
+.\hidstatus.exe choices
 ```
 
 Check the installed build with `.\hidstatus.exe version`. The published Windows ZIP contains the executable, schemas and bundled templates; it does not include or require a cloud account.
 
 Alternatively, when a Windows x64 ZIP is available under [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases), extract **the entire archive** and run the last two commands there. The self-contained ZIP includes the runtime, schemas and catalog.
+
+Copy only the desired `deviceId` into [bridge.yaml](#configuration) and start `.\hidstatus.exe serve --config bridge.yaml`. Without an explicit selection the bridge shares **no devices**, even on loopback.
 
 Open [the dashboard](http://127.0.0.1:8765/) to see current readings. It refreshes every 30 seconds while visible. To query the same data from a second terminal, run the following commands.
 
@@ -50,7 +52,7 @@ Example from the [synthetic fixture](fixtures/status.json), abbreviated:
 }
 ```
 
-An empty array means no interface matched a template. Check `/devices` and follow the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server.
+An empty array means no selected unit is available. Check `hidstatus choices` locally and follow the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server.
 
 ## Compatibility
 
@@ -81,13 +83,17 @@ HidStatusBridge monitors status only. It cannot shut down a UPS.
 
 ## Configuration
 
-Save as `bridge.yaml` and run `.\hidstatus.exe serve --config bridge.yaml`:
+For a UPS-only setup, run `.\hidstatus.exe choices` under the account that will run the bridge. Find the CyberPower row and replace the synthetic ID below with its `deviceId`. Save as `bridge.yaml` beside the executable and run `.\hidstatus.exe serve --config bridge.yaml`.
 
 ```yaml
 server:
   bindAddress: "127.0.0.1"
   port: 8765
+deviceIds:
+  - "0123456789abcdef0123456789abcdef"
 ```
+
+To share a Stream Deck too, add its own quoted ID on a second list line and restart. New devices stay private. [Upgrading or using a service account?](docs/reference.md#select-devices)
 
 The API is unauthenticated. Keep it on loopback unless you have set up network isolation and an authenticated TLS proxy.
 

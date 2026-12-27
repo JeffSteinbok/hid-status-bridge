@@ -48,7 +48,7 @@ footer { margin-top:24px }
 <nav><p id="state" role="status">Reading devices…</p><button type="button">Refresh</button></nav>
 <div id="devices"></div>
 </main>
-<footer>Updates every 30 seconds while visible<a href="/devices">Device inventory</a></footer>
+<footer>Updates every 30 seconds while visible<a href="/devices">Shared devices</a></footer>
 <script>
 const state = document.querySelector('#state'), devices = document.querySelector('#devices');
 const button = document.querySelector('button');
@@ -149,8 +149,9 @@ async function refresh() {
         const {devices:data, stale} = await response.json();
         if (stale) throw Error();
         devices.replaceChildren();
+        if (document.hidden) return;
         data.forEach(card);
-        if (!data.length) add(devices,'p','No matching devices. Check the inventory and installed templates.');
+        if (!data.length) add(devices,'p','No shared devices connected. Run hidstatus choices locally and check deviceIds.');
         state.textContent = 'Updated '+new Date().toLocaleTimeString();
     } catch {
         devices.replaceChildren();
@@ -159,6 +160,10 @@ async function refresh() {
         button.disabled = false;
     }
 }
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) devices.replaceChildren();
+    else refresh();
+});
 button.onclick = refresh;
 setInterval(()=>{ if (!document.hidden) refresh(); },30000);
 refresh();
