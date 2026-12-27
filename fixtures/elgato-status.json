@@ -1,0 +1,16 @@
+{
+  "vendor": "Elgato",
+  "model": "Stream Deck MK.2",
+  "vid": "0x0FD9",
+  "pid": "0x0080",
+  "attributes": {
+    "keyRows": 3,
+    "keyColumns": 5,
+    "keyWidthPixels": 72,
+    "keyHeightPixels": 72,
+    "lcdWidthPixels": 480,
+    "lcdHeightPixels": 272,
+    "sleepTimeoutSeconds": 86400
+  },
+  "unavailable": []
+}

@@ -9,7 +9,7 @@ The directory is `HidStatusBridge/templates` beneath .NET's `ApplicationData` fo
 
 ## Format
 
-Use `0x` plus four uppercase hex digits for VID and PID, a decimal usage page, and public vendor/model names. Each `reports` key is a lower-camel-case attribute with units in its name where appropriate. Feature IDs are 0–255. Payload offsets start at 1. Supported types are `u8`, `u16le` (two little-endian bytes), and `bit` (also requires `bit` 0–7, least significant first). No input streaming, signed fields, scaling rules or output writes yet.
+Use `0x` plus four uppercase hex digits for VID and PID, a decimal usage page, and public vendor/model names. Each `reports` key is a lower-camel-case attribute with units in its name where appropriate. Feature IDs are 0–255. Payload offsets start at 1. Supported types are `u8`, `u16le` (two little-endian bytes), `i32le` (four signed little-endian bytes), and `bit` (also requires `bit` 0–7, least significant first). Optional `lengthPrefixed: true` requires the byte immediately before the field to equal its width in bytes (offset must be at least 2). Optional `minimum` sets an inclusive lower bound. A failed check marks that field unavailable. No input streaming, scaling rules or output writes yet.
 
 The [template schema](../schemas/template.schema.json) references the [report map](../schemas/report-map.schema.json). The CLI registers both locally; no schema download is needed. A minimal template:
 
@@ -23,6 +23,10 @@ The [template schema](../schemas/template.schema.json) references the [report ma
   "reports": { "loadPercent": { "id": 19, "offset": 1, "type": "u8" } }
 }
 ```
+
+## Elgato Stream Deck MK.2
+
+See the [model guide](elgato-stream-deck-mk2.md) for display geometry and the configured sleep timeout.
 
 ## CyberPower CP1500PFCLCDa
 
