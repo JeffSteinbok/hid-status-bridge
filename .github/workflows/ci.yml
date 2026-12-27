@@ -26,6 +26,13 @@ jobs:
       - run: dotnet test -c Release --no-build
       - run: dotnet run -c Release --no-build --project src/CLI -- validate templates
 
+      - name: Preview a release without creating a branch
+        shell: pwsh
+        run: |
+          $current = [version](dotnet run -c Release --no-build --project src/CLI -- version)
+          $next = ./scripts/release.ps1 -Bump patch -DryRun
+          if ($next -ne "$($current.Major).$($current.Minor).$($current.Build + 1)") { throw 'Incorrect patch version' }
+
   secrets:
     runs-on: ubuntu-latest
     steps:
