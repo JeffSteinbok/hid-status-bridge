@@ -4,7 +4,7 @@ Use the [required issue forms](https://github.com/JeffSteinbok/hid-status-bridge
 
 Open a [model issue](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) or send a focused PR for **one model**. Include public vendor/model, VID/PID, usage page, observed units, offsets, byte order and how you cross-checked readings. If a match already exists, document compatibility instead of adding an ambiguous duplicate.
 
-Follow the [mapping guide](docs/mapping.md). Add a JSON file under `templates/`, synthetic feature bytes and expected normalized output under `fixtures/`, a decoding test, and compatibility notes. Use invented numeric readings, not raw captures. Remove serials, paths, machine names, addresses, credentials, private keys, logs and session data. Run from the repository root with .NET 10:
+Follow the [mapping guide](docs/mapping.md). Add a JSON file under `templates/`, synthetic feature bytes and expected normalized output under `tests/fixtures/`, a decoding test, and compatibility notes. Use invented numeric readings, not raw captures. Remove serials, paths, machine names, addresses, credentials, private keys, logs and session data. Run from the repository root with .NET 10:
 
 ```sh
 dotnet restore
@@ -15,7 +15,7 @@ git diff --check
 gitleaks git --staged --redact
 ```
 
-Inspect the staged diff manually too. CI validates schemas, fixtures and tests on three operating systems and scans Git history and the checkout. Passing CI is not hardware verification.
+Inspect the staged diff manually too. CI validates schemas, fixtures and tests on Windows and macOS and scans Git history and the checkout. Passing CI is not hardware verification.
 
 ## Code layout
 

@@ -68,17 +68,6 @@ $devices = Invoke-RestMethod http://127.0.0.1:8765/status
 $devices.attributes
 ```
 
-Example from the [synthetic fixture](fixtures/status.json), abbreviated:
-
-```json
-{
-  "batteryPercent": 90,
-  "runtimeSeconds": 900,
-  "acPowerConnected": true,
-  "outputWatts": 320
-}
-```
-
 If `/status` returns `[]`, check the USB connection and compare `bridge.yaml` with `.\hidstatus.exe choices`. For an unlisted model, see the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server. Restart after changing your selection.
 
 ## Home Assistant
@@ -119,12 +108,10 @@ For a portable installation, follow these steps.
 
 ### Verified devices
 
-| Model | USB VID:PID | HID usage page | Tested on | Verified readings |
-| --- | --- | --- | --- | --- |
-| CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Windows | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
-| Elgato Stream Deck MK.2 ([template](templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | [Windows (PR #5)](https://github.com/JeffSteinbok/hid-status-bridge/pull/5) | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
-
-The bridge does not read key presses or detect whether the Stream Deck display is asleep.
+| Model | USB VID:PID | HID usage page | Verified readings |
+| --- | --- | --- | --- |
+| CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
+| Elgato Stream Deck MK.2 ([template](templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
 
 `hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Check the [mapping](docs/mapping.md) against your device display, settings or specifications before relying on the readings.
 
@@ -147,6 +134,6 @@ Continue with [configuration](#configuration).
 ## Guides
 
 - [REST, CLI, JSON/YAML settings, Windows service and privacy](docs/reference.md)
-- [Inspect features, author templates and interpret the CyberPower mapping](docs/mapping.md)
+- [Inspect features and author templates](docs/mapping.md)
 - [Contribute a model, run checks, extend macOS or prepare a release](CONTRIBUTING.md)
-- [Schemas](schemas) · [Fixtures](fixtures) · [Issues](https://github.com/JeffSteinbok/hid-status-bridge/issues)
+- [Schemas](schemas) · [Issues](https://github.com/JeffSteinbok/hid-status-bridge/issues)

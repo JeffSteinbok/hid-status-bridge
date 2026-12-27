@@ -1,8 +1,8 @@
 # Home Assistant snapshot v1
 
 Use one GET to `/v1/snapshot` at the configured bridge base URL. The response includes discovery,
-metadata and values only for [explicitly selected units](reference.md#select-devices). [JSON Schema](../schemas/snapshot-v1.schema.json)
-and [synthetic response](../fixtures/snapshot-v1.json). This is a contract for an integration.
+metadata and values only for [explicitly selected units](reference.md#select-devices).
+The [JSON Schema](../schemas/snapshot-v1.schema.json) defines the integration contract.
 A stock REST sensor won't discover entities automatically. Keep the bridge on a trusted network
 or use an authenticated proxy as described in [the server guide](reference.md).
 
@@ -62,37 +62,16 @@ state, falling back to `icon` or HA's default. See the official
 [sensor](https://developers.home-assistant.io/docs/core/entity/sensor) and
 [binary sensor](https://developers.home-assistant.io/docs/core/entity/binary-sensor) guidance.
 
-| Key | Name | Platform | Unit | Device class | State class / notes |
-| --- | --- | --- | --- | --- | --- |
-| batteryPercent | Battery | sensor | % | battery | measurement |
-| runtimeSeconds | Remaining runtime | sensor | s | duration | measurement |
-| acPowerConnected | AC power | binary_sensor | — | power | true when mains present |
-| batteryCharging | Charging | binary_sensor | — | battery_charging | true while charging |
-| batteryFull | Battery full | binary_sensor | — | — | state icons |
-| belowCapacity | Low battery | binary_sensor | — | battery | true when low |
-| inputVoltage | Input voltage | sensor | V | voltage | measurement |
-| outputVoltage | Output voltage | sensor | V | voltage | measurement |
-| loadPercent | Load | sensor | % | — | measurement |
-| nominalWatts | Rated power | sensor | W | power | diagnostic rating, no state class |
-| outputWatts | Output power | sensor | W | power | measurement, instantaneous |
-| keyRows, keyColumns | Key rows, Key columns | sensor | — | — | diagnostic counts |
-| keyWidthPixels, keyHeightPixels | Key width, Key height | sensor | px | — | diagnostic |
-| lcdWidthPixels, lcdHeightPixels | LCD width, LCD height | sensor | px | — | diagnostic |
-| sleepTimeoutSeconds | Sleep timeout | sensor | s | duration | diagnostic setting, zero disables sleep |
-
-The first eleven rows describe the CyberPower CP1500PFCLCDa. For estimated kWh use HA's
-[Integral helper](https://www.home-assistant.io/integrations/integration/) on **Output power**
-with prefix `k` and time `h`. Gaps and sampling affect accuracy. The bridge has no energy
-counter. Keep Rated power out of the integral. The last four rows describe Stream Deck MK.2
-keys when a matching template is installed. These have no state class. Respect
-`zeroMeansDisabled` on the configured timeout while preserving the numeric value.
+Use the resolved metadata to determine how to present each field. When
+`zeroMeansDisabled` is true, preserve a numeric zero and display it as disabled.
 
 ## Custom templates
 
-Existing templates need no edits. A matching key and type use the table. Other bits become
+Existing templates need no edits. Matching keys and types use the
+[standard entity definitions](../src/Core/EntityMetadata.cs). Other bits become
 generic binary sensors and other numbers become unitless sensors, without statistics.
 Use `kind: "generic"` to opt out of a reserved meaning. Optional top-level `entities`
-hints can reuse any table key as a kind, override the name or set a static MDI icon.
+hints can reuse a [supported kind](../schemas/template.schema.json), override the name or set a static MDI icon.
 For example, for an integer report field named `pumpWatts`, add this property alongside `reports`.
 
 ```json
