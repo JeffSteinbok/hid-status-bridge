@@ -46,7 +46,8 @@ public static class Rest
             ("/favicon.ico", "favicon.ico", "image/x-icon"),
             ("/favicon-16.png", "favicon-16.png", "image/png"),
             ("/favicon-32.png", "favicon-32.png", "image/png"),
-            ("/apple-touch-icon.png", "apple-touch-icon.png", "image/png")
+            ("/apple-touch-icon.png", "apple-touch-icon.png", "image/png"),
+            ("/logo.png", "logo.png", "image/png")
         })
         {
             using var stream = typeof(Rest).Assembly.GetManifestResourceStream("assets/" + name)!;
