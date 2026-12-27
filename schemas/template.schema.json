@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hidstatusbridge.example/template.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vendor", "model", "vid", "pid", "usagePage", "reports"],
+  "properties": {
+    "vendor": { "type": "string", "pattern": "\\S", "maxLength": 80 },
+    "model": { "type": "string", "pattern": "\\S", "maxLength": 80 },
+    "vid": { "type": "string", "pattern": "^0x[0-9A-F]{4}$" },
+    "pid": { "type": "string", "pattern": "^0x[0-9A-F]{4}$" },
+    "usagePage": { "type": "integer", "minimum": 0, "maximum": 65535 },
+    "reports": { "$ref": "report-map.schema.json" }
+  }
+}

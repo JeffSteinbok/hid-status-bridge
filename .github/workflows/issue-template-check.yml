@@ -1,0 +1,38 @@
+name: Issue form check
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  issues: write
+jobs:
+  check:
+    if: github.event.issue.author_association != 'OWNER' && github.event.issue.author_association != 'COLLABORATOR'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const sections = new Map();
+            for (const section of (issue.body || '').split(/^### /m).slice(1)) {
+              const [title, ...lines] = section.split(/\r?\n/);
+              sections.set(title.trim(), lines.join('\n').trim());
+            }
+            const forms = [
+              ['OS, HidStatusBridge version and device model', 'Steps to reproduce', 'Expected and actual behavior'],
+              ['What are you trying to do?', 'Proposed behavior and alternatives'],
+              ['Manufacturer and exact model', 'VID, PID, usage page and usage',
+               'Operating system, bridge version and current behavior', 'Sanitized feature evidence']
+            ];
+            const valid = forms.some(form => form.every(key =>
+              sections.get(key) && sections.get(key) !== '_No response_'));
+            const params = {...context.repo, issue_number: issue.number};
+            const label = 'missing-template';
+            const flagged = issue.labels.some(item => item.name === label);
+            if (valid && flagged) {
+              await github.rest.issues.removeLabel({...params, name: label});
+            } else if (!valid && !flagged) {
+              await github.rest.issues.addLabels({...params, labels: [label]});
+              await github.rest.issues.createComment({...params,
+                body: 'Please edit this issue to include all required sections from a [report form](https://github.com/JeffSteinbok/hid-status-bridge/issues/new/choose). Omit logs, identifiers and raw reports.'});
+            }

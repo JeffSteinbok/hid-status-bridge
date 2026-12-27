@@ -1,0 +1,20 @@
+{
+  "vendor": "CyberPower",
+  "model": "CP1500PFCLCDa",
+  "vid": "0x0764",
+  "pid": "0x0601",
+  "attributes": {
+    "batteryPercent": 90,
+    "runtimeSeconds": 900,
+    "acPowerConnected": true,
+    "batteryCharging": true,
+    "batteryFull": false,
+    "belowCapacity": false,
+    "inputVoltage": 120,
+    "outputVoltage": 121,
+    "loadPercent": 32,
+    "nominalWatts": 1000,
+    "outputWatts": 320
+  },
+  "unavailable": []
+}

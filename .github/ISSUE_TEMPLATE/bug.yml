@@ -1,0 +1,24 @@
+name: Bug report
+description: Report an incorrect reading or unexpected behavior
+title: "[Bug] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: OS, HidStatusBridge version and device model
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use placeholders for paths and addresses. Omit credentials, logs, serials and raw reports.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include sanitized field names and error types if applicable.
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vendor", "model", "vid", "pid", "attributes", "unavailable"],
+  "properties": {
+    "vendor": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "vid": { "type": "string", "pattern": "^0x[0-9A-F]{4}$" },
+    "pid": { "type": "string", "pattern": "^0x[0-9A-F]{4}$" },
+    "attributes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{0,63}$" },
+      "additionalProperties": { "type": ["integer", "boolean"] }
+    },
+    "unavailable": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+  }
+}

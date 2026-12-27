@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>hidstatus</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Hosting/Hosting.csproj" />
+    <ProjectReference Include="../Platform.Windows/Platform.Windows.csproj" />
+    <ProjectReference Include="../Platform.Mac/Platform.Mac.csproj" />
+  </ItemGroup>
+</Project>

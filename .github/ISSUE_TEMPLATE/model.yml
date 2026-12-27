@@ -1,0 +1,34 @@
+name: HID model support
+description: Request a mapping or report a working model
+title: "[Model] "
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach raw dumps, logs, device paths or serials. Use synthetic numeric examples only.
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and exact model
+    validations:
+      required: true
+  - type: input
+    id: identity
+    attributes:
+      label: VID, PID, usage page and usage
+      description: Copy only these public fields from hidstatus list.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Operating system, bridge version and current behavior
+      description: Does an existing template already work? Which fields are missing or incorrect?
+    validations:
+      required: true
+  - type: textarea
+    id: mapping
+    attributes:
+      label: Sanitized feature evidence
+      description: List feature IDs, length, offsets, byte order, units and how values correlate with the display. Use invented examples, not raw bytes or text from a device.
+    validations:
+      required: true

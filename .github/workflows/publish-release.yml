@@ -1,0 +1,52 @@
+name: Publish release
+on:
+  push:
+    branches: [main]
+    paths: [Directory.Build.props]
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          $old = ([xml](git show "${env:BEFORE}:Directory.Build.props" 2>$null | Out-String)).Project.PropertyGroup.Version
+          $current = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ($old -and $old -ne $current) {
+            if ($current -notmatch '^\d+\.\d+\.\d+$' -or [version]$current -le [version]$old) { throw 'Expected a version increase.' }
+            "version=$current" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+  ci:
+    needs: version
+    if: needs.version.outputs.version
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: [version, ci]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/CLI -c Release -r win-x64 --self-contained -o artifacts/publish
+      - run: artifacts/publish/hidstatus.exe validate
+      - run: Compress-Archive artifacts/publish/* artifacts/hidstatus-win-x64.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: gh release create "v$env:VERSION" artifacts/hidstatus-win-x64.zip --target $env:GITHUB_SHA --generate-notes

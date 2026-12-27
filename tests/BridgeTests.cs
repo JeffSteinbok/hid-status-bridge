@@ -1,0 +1,190 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HidStatusBridge;
+
+public sealed class BridgeTests : IDisposable
+{
+    private readonly DirectoryInfo temp = Directory.CreateTempSubdirectory();
+    private readonly string bundled = Documents.Bundled("templates");
+    private readonly Device ups = new(0, "0x0764", "0x0601", 132, 4, 5, [8, 11]);
+
+    public void Dispose() => temp.Delete(true);
+
+    [Fact]
+    public void AssemblyVersionUsesReleaseVersion()
+    {
+        Assert.Equal(typeof(BridgeTests).Assembly.GetName().Version, typeof(ServerOptions).Assembly.GetName().Version);
+    }
+
+    [Fact]
+    public void VerifiedFieldsRoundTripToNormalizedStatus()
+    {
+        var template = new Catalog(bundled, null).Match(ups)!;
+        var reports = JsonSerializer.Deserialize<Dictionary<byte, string>>(Fixture("reports"))!;
+        var status = Reports.Decode(template, id =>
+        {
+            Assert.True(reports.Remove(id, out var hex));
+            return Convert.FromHexString(hex);
+        }, _ => Assert.Fail());
+        Assert.Empty(reports);
+        var node = JsonSerializer.SerializeToNode(status, Documents.Json);
+        Documents.Validate("status", node);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fixture("status")), node));
+    }
+
+    private static string Fixture(string name) =>
+        File.ReadAllText(Path.Combine(Documents.Bundled("fixtures"), $"{name}.json"));
+
+    [Fact]
+    public void PartialReadsNeverInventValues()
+    {
+        var template = new Catalog(bundled, null).Match(ups)!;
+        var failed = new List<byte>();
+        var status = Reports.Decode(template, id => id switch
+        {
+            8 => [8, 70],
+            11 => [12, 255],
+            _ => throw new IOException()
+        }, failed.Add);
+        Assert.Single(status.Attributes);
+        Assert.Contains("runtimeSeconds", status.Unavailable);
+        Assert.Contains("batteryFull", status.Unavailable);
+        Assert.Contains((byte)25, failed);
+    }
+
+    [Fact]
+    public void DiagnosticsMaskUnmappedPayloadAndRejectWrongIds()
+    {
+        var template = new Catalog(bundled, null).Match(ups);
+        byte[] data = [15, 120, 65, 66];
+        Assert.Equal(["0F", "78", "**", "**"], Reports.Mask(15, data, template, null));
+        Assert.Equal(["0F", "**", "41", "**"], Reports.Mask(15, data, null, 2));
+        Assert.Throws<IOException>(() => Reports.Mask(11, data, template, null));
+    }
+
+    [Fact]
+    public void OverridesAreExactReadOnlyAndUnambiguous()
+    {
+        var original = File.ReadAllText(Directory.GetFiles(bundled, "cyberpower-*.json").Single());
+        var local = original.Replace("CP1500PFCLCDa", "Local");
+        var path = Path.Combine(temp.FullName, "override.json");
+        File.WriteAllText(path, local);
+        var catalog = new Catalog(bundled, temp.FullName);
+        Assert.Equal("Local", catalog.Match(ups)!.Model);
+        Assert.Null(catalog.Match(ups with { UsagePage = 1 }));
+        Assert.Null(catalog.Match(ups with { Pid = "0x0001" }));
+        Assert.Equal(local, File.ReadAllText(path));
+        File.WriteAllText(Path.Combine(temp.FullName, "second.json"), local);
+        Assert.Throws<InvalidDataException>(() => new Catalog(bundled, temp.FullName));
+    }
+
+    [Theory]
+    [InlineData("{}", "vendor")]
+    [InlineData("""{"value":{"id":256,"type":"u8","offset":1}}""", "id")]
+    [InlineData("""{"value":{"id":1,"type":"bit","offset":1}}""", "bit")]
+    public void SchemaErrorsIdentifyBadFields(string json, string field)
+    {
+        var error = Assert.Throws<InvalidDataException>(() =>
+            Documents.Validate(json == "{}" ? "template" : "report-map", JsonNode.Parse(json)));
+        Assert.Contains(field, error.Message);
+    }
+
+    [Theory]
+    [InlineData("config.yaml", "server:\n  bindAddress: 127.0.0.2\n  port: 8989")]
+    [InlineData("config.json", """{"server":{"bindAddress":"127.0.0.2","port":8989}}""")]
+    public void CliBeatsEnvironmentThenFileThenLoopback(string file, string text)
+    {
+        var path = Path.Combine(temp.FullName, file);
+        File.WriteAllText(path, text);
+        static string? Env(string key) => key switch
+        {
+            "HIDSTATUS_SERVER_BINDADDRESS" => "::1",
+            "HIDSTATUS_SERVER_PORT" => "9999",
+            _ => null
+        };
+        Assert.Equal(new ServerOptions(IPAddress.Loopback, 8765), ServerOptions.Resolve(null, null, null, _ => null));
+        Assert.Equal(new ServerOptions(IPAddress.Parse("127.0.0.2"), 8989), ServerOptions.Resolve(path, null, null, _ => null));
+        Assert.Equal(new ServerOptions(IPAddress.IPv6Loopback, 9999), ServerOptions.Resolve(path, null, null, Env));
+        Assert.Equal(new ServerOptions(IPAddress.Loopback, 9876), ServerOptions.Resolve(path, "127.0.0.1", "9876", Env));
+    }
+
+    [Theory]
+    [InlineData("localhost", "9000")]
+    [InlineData("0", "9000")]
+    [InlineData("::1", "65536")]
+    [InlineData("::1", "0")]
+    public void InvalidEndpointsFailClosed(string address, string port) =>
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(null, address, port, _ => null));
+
+    [Theory]
+    [InlineData("x.json", """{"server":{"port":"123"}}""")]
+    [InlineData("x.json", """{"server":{"port":1,"port":2}}""")]
+    [InlineData("x.yml", "server:\n  port: '123'")]
+    [InlineData("x.yml", "server:\n  port: 0")]
+    [InlineData("x.yml", "server:\n  port: 1\n  port: 2")]
+    [InlineData("x.yml", "server:\n  typo: 1")]
+    public void ConfigRejectsInvalidSettingsEvenWithOverrides(string file, string text)
+    {
+        var path = Path.Combine(temp.FullName, file);
+        File.WriteAllText(path, text);
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, "9000", _ => null));
+    }
+
+    [Fact]
+    public void TemplateDirectoryResolvesBesideConfigUnlessOverridden()
+    {
+        var path = Path.Combine(temp.FullName, "bridge.yaml");
+        File.WriteAllText(path, "server: {}\ntemplateDirectory: local");
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
+        var local = temp.CreateSubdirectory("local");
+        Assert.Equal(local.FullName, ServerOptions.Resolve(path, null, null, _ => null).TemplateDirectory);
+        Assert.Equal(bundled, ServerOptions.Resolve(path, null, null, _ => null, bundled).TemplateDirectory);
+    }
+
+    private sealed class FixturePlatform(Device device) : IHidPlatform, IHidInterface
+    {
+        public Device Info => device;
+        public IEnumerable<IHidInterface> Discover() => [this];
+        public byte[] ReadFeature(byte id) => id == 8 ? [8, 70, 60, 0] : throw new IOException("private-path");
+    }
+
+    [Fact]
+    public async Task LoopbackRoutesExposeMetadataAndStatusButNotDiagnostics()
+    {
+        using var log = new BridgeLog(temp.FullName);
+        await using var app = Rest.Build(new(IPAddress.Loopback, 0), new FixturePlatform(ups),
+            new Catalog(bundled, null), log, null);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
+        using var page = await client.GetAsync("/");
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Device status", await page.Content.ReadAsStringAsync());
+        var devices = JsonNode.Parse(await client.GetStringAsync("/devices"))!;
+        Assert.Equal(8, devices[0]!["featureIds"]![0]!.GetValue<int>());
+        var body = await client.GetStringAsync("/status");
+        Assert.DoesNotContain("private-path", body);
+        var status = JsonNode.Parse(body)![0]!;
+        Documents.Validate("status", status);
+        Assert.Equal(70, status["attributes"]!["batteryPercent"]!.GetValue<int>());
+        using var response = await client.GetAsync("/dump");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public void LogsRotateAndNeverSerializeExceptionDetails()
+    {
+        using (var log = new BridgeLog(temp.FullName, 1, 2))
+            for (int i = 0; i < 4; i++)
+                log.Failed(new IOException("private-device-path"));
+        var files = temp.GetFiles("*.log");
+        Assert.Equal(2, files.Length);
+        foreach (var file in files)
+        {
+            var text = File.ReadAllText(file.FullName);
+            Assert.DoesNotContain("private-device-path", text);
+            Assert.Equal("IOException", JsonNode.Parse(text)!["Properties"]!["ErrorType"]!.GetValue<string>());
+        }
+    }
+}
