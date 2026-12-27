@@ -66,8 +66,9 @@ jobs:
             Where-Object { [version]$_.Substring(1) -gt [version]$version }
           if ($newer) { throw "Version $version is lower than existing tag(s): $($newer -join ', ')." }
           $tag = "v$version"
-          $published = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$tag\" and .draft == false) | .html_url"
+          $releases = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq '.[] | {tag: .tag_name, draft: .draft}'
           if ($LASTEXITCODE) { throw 'Could not list releases.' }
+          $published = @($releases | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.tag -eq $tag -and -not $_.draft })
           if ($published -or (git tag --list $tag)) {
             $message = "$tag is already published or tagged. Bump the version instead of overwriting it."
             if ($dry) { Write-Warning $message } else { throw $message }
