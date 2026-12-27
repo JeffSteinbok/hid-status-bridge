@@ -1,7 +1,11 @@
 name: Publish release
-# Manual only. This workflow never publishes: it creates a DRAFT GitHub release
-# that a maintainer reviews and publishes by hand. Nothing runs on push.
+# This workflow never publishes. It creates or updates a DRAFT GitHub release for
+# the version in Directory.Build.props, and a maintainer reviews and publishes it
+# by hand. It runs when a push to main changes the version, or manually.
 on:
+  push:
+    branches: [main]
+    paths: [Directory.Build.props]
   workflow_dispatch:
     inputs:
       version:
@@ -22,28 +26,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-
-  package:
-    needs: ci
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      sha256: ${{ steps.package.outputs.sha256 }}
+      version: ${{ steps.check.outputs.version }}
+      proceed: ${{ steps.check.outputs.proceed }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: version
-        name: Check version and refuse non-main releases
+      - id: check
+        name: Check the version and refuse already published versions
         shell: pwsh
         env:
           INPUT_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:DRY_RUN -ne 'true' -and $env:GITHUB_REF -ne 'refs/heads/main') {
+          $dry = $env:DRY_RUN -eq 'true'
+          if (-not $dry -and $env:GITHUB_REF -ne 'refs/heads/main') {
             throw 'A draft release can only be created from main. Use dry_run on other branches.'
           }
           $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
@@ -51,12 +54,42 @@ jobs:
           if ($env:INPUT_VERSION -and $env:INPUT_VERSION -ne $version) {
             throw "Input version '$env:INPUT_VERSION' does not match Directory.Build.props '$version'."
           }
-          $tags = @(git tag --list 'v*.*.*') | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | ForEach-Object { [version]$_.Substring(1) }
-          if ($tags | Where-Object { $_ -ge [version]$version }) {
-            if ($env:DRY_RUN -eq 'true') { Write-Warning "Version $version is not above every existing tag (dry run, continuing)." }
-            else { throw "Version $version must be higher than every existing tag." }
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $old = ([xml](git show "${env:BEFORE}:Directory.Build.props" 2>$null | Out-String)).Project.PropertyGroup.Version
+            if ($old -eq $version) {
+              Write-Host "Version is still $version; nothing to draft."
+              'proceed=false' >> $env:GITHUB_OUTPUT
+              exit 0
+            }
           }
+          $newer = @(git tag --list 'v*.*.*') | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } |
+            Where-Object { [version]$_.Substring(1) -gt [version]$version }
+          if ($newer) { throw "Version $version is lower than existing tag(s): $($newer -join ', ')." }
+          $tag = "v$version"
+          $published = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$tag\" and .draft == false) | .html_url"
+          if ($LASTEXITCODE) { throw 'Could not list releases.' }
+          if ($published -or (git tag --list $tag)) {
+            $message = "$tag is already published or tagged. Bump the version instead of overwriting it."
+            if ($dry) { Write-Warning $message } else { throw $message }
+          }
+          'proceed=true' >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
+
+  ci:
+    needs: version
+    if: needs.version.outputs.proceed == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: [version, ci]
+    runs-on: windows-latest
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -74,7 +107,7 @@ jobs:
       - name: Validate ZIP contents
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           $zip = (Resolve-Path artifacts/hidstatus-win-x64.zip).Path
           $dir = Join-Path $env:RUNNER_TEMP 'zip-check'
@@ -95,7 +128,7 @@ jobs:
           if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'SHA-256 file does not match the ZIP.' }
       - uses: actions/upload-artifact@v4
         with:
-          name: hidstatus-win-x64-${{ steps.version.outputs.version }}
+          name: hidstatus-win-x64-${{ needs.version.outputs.version }}
           path: |
             artifacts/hidstatus-win-x64.zip
             artifacts/hidstatus-win-x64.zip.sha256
@@ -104,7 +137,7 @@ jobs:
 
   draft:
     name: Create draft release
-    needs: package
+    needs: [version, package]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
@@ -112,28 +145,37 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: hidstatus-win-x64-${{ needs.package.outputs.version }}
+          name: hidstatus-win-x64-${{ needs.version.outputs.version }}
           path: artifacts
-      - name: Create draft (never published by this workflow)
+      - name: Create or update the draft (never published by this workflow)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.package.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
           SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
           tag="v$VERSION"
-          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | grep -qx "$tag"; then
-            echo "A release or draft for $tag already exists." >&2; exit 1
-          fi
-          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag" >/dev/null 2>&1; then
-            echo "Tag $tag already exists." >&2; exit 1
-          fi
           actual=$(sha256sum artifacts/hidstatus-win-x64.zip | cut -d' ' -f1)
           [ "$actual" = "$SHA256" ] || { echo "Artifact hash changed." >&2; exit 1; }
-          cat > notes.md <<NOTES
+          state=$(gh api "repos/$GH_REPO/releases" --paginate --jq ".[] | select(.tag_name == \"$tag\") | if .draft then \"draft\" else \"published\" end")
+          if echo "$state" | grep -qx published; then
+            echo "::error::$tag is already a published release. Bump the version instead of overwriting it."; exit 1
+          fi
+          if [ -z "$state" ] && gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::Tag $tag already exists without a draft. Bump the version."; exit 1
+          fi
+          if [ -n "$state" ]; then
+            echo "Updating the existing draft for $tag."
+            gh release upload "$tag" artifacts/hidstatus-win-x64.zip artifacts/hidstatus-win-x64.zip.sha256 --clobber
+            gh release edit "$tag" --draft --target "$GITHUB_SHA"
+          else
+            cat > notes.md <<NOTES
           Draft generated by the Publish release workflow from \`$GITHUB_SHA\`. Replace these notes before publishing.
 
           SHA-256 of \`hidstatus-win-x64.zip\`: \`$SHA256\`
           NOTES
-          gh release create "$tag" artifacts/hidstatus-win-x64.zip artifacts/hidstatus-win-x64.zip.sha256 \
-            --draft --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+            gh release create "$tag" artifacts/hidstatus-win-x64.zip artifacts/hidstatus-win-x64.zip.sha256 \
+              --draft --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+          fi
+          echo "$tag draft ZIP SHA-256: $SHA256" >> "$GITHUB_STEP_SUMMARY"
