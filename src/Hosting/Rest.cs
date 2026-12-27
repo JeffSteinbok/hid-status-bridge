@@ -23,6 +23,19 @@ public static class Rest
         builder.Services.AddRouting();
         builder.WebHost.UseKestrelCore().ConfigureKestrel(server => server.Listen(options.BindAddress, options.Port));
         var app = builder.Build();
+        var hosts = options.AllowedHosts.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Rejects DNS-rebinding requests: a rebound page is always addressed by a hostname.
+        app.Use(async (context, next) =>
+        {
+            var host = context.Request.Host.Host.TrimEnd('.');
+            if (host.Length == 0 || !(IPAddress.TryParse(host.Trim('[', ']'), out _) ||
+                host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || hosts.Contains(host)))
+            {
+                context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+                return;
+            }
+            await next(context);
+        });
         app.Use(async (context, next) =>
         {
             context.Response.OnStarting(() =>
