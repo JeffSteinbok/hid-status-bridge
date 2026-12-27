@@ -18,6 +18,17 @@ Then continue with [selecting devices and saving settings](README.md#install). A
 
 [CONTRIBUTING](CONTRIBUTING.md#contributing) lists the build, test, validation and secret-scan commands that CI runs. On Windows, `tests\WindowsPackage.ps1` also publishes two throwaway versions, then checks staging, the junction switch, rollback, the task preview and backups in a temporary folder. It never registers a task or enumerates HID devices.
 
+## Build and test the installer
+
+The installer is an [Inno Setup 6](https://jrsoftware.org/isinfo.php) script in `installer\`. It embeds the release ZIP and runs `installer\Install-HidStatusBridge.ps1`, which calls the release's own `Manage-HidStatusBridge.ps1` to stage, switch the junction and register the task. `scripts\Install-InnoSetup.ps1` installs the pinned compiler for the current user.
+
+```powershell
+.\scripts\Build-Installer.ps1 -Zip artifacts\hidstatus-win-x64.zip -Version 0.2.0   # writes artifacts\HidStatusBridge-0.2.0-win-x64-setup.exe and .sha256
+.\tests\WindowsInstaller.ps1                                                          # install, upgrade, uninstall and purge
+```
+
+`tests\WindowsInstaller.ps1` uses a temporary root, the task `HidStatusBridge-InstallerTest` and loopback ports 8798 and 8799. It never starts the task, never touches the real task, junction or firewall and refuses to run if the test task already exists. The script sets `RedirectionGuard=no` because Setup would otherwise hand that mitigation to PowerShell, which then cannot follow the unprivileged `current` junction.
+
 ## Run an isolated instance
 
 Windows resolves per-user folders through system APIs and ignores `LOCALAPPDATA` or `APPDATA` overrides in the environment. Set an absolute `HIDSTATUS_HOME` to give a test instance its own identity, templates and logs, and use a loopback port that nothing else uses.

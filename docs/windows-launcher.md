@@ -11,6 +11,9 @@ administrator-controlled installation if monitoring before login is necessary.
 
 ## Prepare a versioned installation
 
+The [unsigned setup program](../README.md#installer-recommended) creates exactly this layout and task for you,
+by running the release's own `Manage-HidStatusBridge.ps1`. The steps below do the same by hand.
+
 Use PowerShell 7.2 or newer as the intended user without elevation. Choose a
 private local NTFS folder writable only by trusted accounts. The default layout is:
 
