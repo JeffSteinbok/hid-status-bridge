@@ -13,12 +13,17 @@ public interface IHidPlatform
 public interface IHidInterface
 {
     Device Info { get; }
+    // Private input to bridge identity only. Never include in Device or Status.
+    string? ReadSerial() => null;
     byte[] ReadFeature(byte id);
 }
 
 public record Field(byte Id, int Offset, string Type, int? Bit, bool LengthPrefixed = false, int? Minimum = null);
 public record Template(string Vendor, string Model, string Vid, string Pid, int UsagePage,
-    Dictionary<string, Field> Reports);
+    Dictionary<string, Field> Reports)
+{
+    public Dictionary<string, EntityHint>? Entities { get; init; }
+}
 public record Status(string Vendor, string Model, string Vid, string Pid,
     Dictionary<string, object> Attributes, List<string> Unavailable);
 

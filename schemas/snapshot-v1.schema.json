@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hidstatusbridge.example/snapshot-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "bridgeId", "sampledAt", "expiresAt", "stale", "pollIntervalSeconds", "devices"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "bridgeId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "sampledAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "stale": { "type": "boolean" },
+    "pollIntervalSeconds": {
+      "const": 30
+    },
+    "devices": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/device" }
+    }
+  },
+  "$defs": {
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceId", "ambiguous", "manufacturer", "model", "templateId", "suggestedName", "available", "fields"],
+      "properties": {
+        "deviceId": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "ambiguous": { "type": "boolean" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "templateId": {
+          "type": "string",
+          "pattern": "^0x[A-F0-9]{4}:0x[A-F0-9]{4}:[0-9]{1,5}$"
+        },
+        "suggestedName": { "type": "string" },
+        "available": { "type": "boolean" },
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{0,63}$" },
+          "additionalProperties": { "$ref": "#/$defs/field" }
+        }
+      },
+      "if": {
+        "properties": {
+          "ambiguous": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "deviceId": { "type": "null" }
+        }
+      },
+      "else": {
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value", "available", "entity"],
+      "properties": {
+        "type": {
+          "enum": ["integer", "boolean"]
+        },
+        "value": {
+          "type": ["integer", "boolean", "null"]
+        },
+        "available": { "type": "boolean" },
+        "entity": { "$ref": "#/$defs/entity" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "available": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": ["integer", "boolean"]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": { "const": "boolean" }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": ["boolean", "null"]
+              },
+              "entity": {
+                "properties": {
+                  "platform": { "const": "binary_sensor" },
+                  "unit": { "type": "null" },
+                  "stateClass": { "type": "null" }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": ["integer", "null"]
+              },
+              "entity": {
+                "properties": {
+                  "platform": { "const": "sensor" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "platform", "unit", "deviceClass", "stateClass", "category", "icon", "iconOn", "iconOff", "zeroMeansDisabled"],
+      "properties": {
+        "name": { "type": "string" },
+        "platform": {
+          "enum": ["sensor", "binary_sensor"]
+        },
+        "unit": {
+          "enum": [null, "%", "s", "V", "W", "px"]
+        },
+        "deviceClass": {
+          "enum": [null, "battery", "power", "voltage", "battery_charging", "duration"]
+        },
+        "stateClass": {
+          "enum": [null, "measurement"]
+        },
+        "category": {
+          "enum": [null, "diagnostic"]
+        },
+        "icon": {
+          "type": ["string", "null"],
+          "pattern": "^mdi:[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "iconOn": {
+          "type": ["string", "null"],
+          "pattern": "^mdi:[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "iconOff": {
+          "type": ["string", "null"],
+          "pattern": "^mdi:[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "zeroMeansDisabled": { "type": "boolean" }
+      }
+    }
+  }
+}
