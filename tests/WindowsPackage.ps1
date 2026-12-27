@@ -52,7 +52,45 @@ try {
         (Get-FileHash $config).Hash -ne $before -or (Get-Content "$root\identity\sentinel") -ne 'preserve') {
         throw 'Rollback or preservation failed'
     }
-    'Verified upgrade, task preview, background host and rollback.'
+    # A test task name must be accepted for the preview and a production-like lookalike must not.
+    & $manage @settings -TaskName 'HidStatusBridge-Test' | Out-Null
+    Assert-Rejection { & $manage @settings -TaskName 'Other' } 'TaskName'
+
+    # Backups copy launchers and every setting file, record the prior version and are never overwritten.
+    $launcher = "$temp\old startup\Old Launcher.vbs"
+    New-Item -ItemType Directory (Split-Path $launcher) | Out-Null
+    'old launcher' | Set-Content $launcher
+    'override' | Set-Content "$root\config\overrides\local.json"
+    $line = (& $manage @settings -Backup -Launcher $launcher) | Select-Object -Last 1
+    $folder = $line -replace '^Backup saved at ', ''
+    $manifest = Get-Content "$folder\manifest.json" -Raw | ConvertFrom-Json
+    if ($manifest.PreviousVersion -ne '1.2.3' -or @($manifest.Settings).Count -ne 2 -or @($manifest.Launchers).Count -ne 1) {
+        throw 'Incomplete backup'
+    }
+    $other = (& $manage @settings -Backup) | Select-Object -Last 1
+    if ($other -eq $line) { throw 'Backup was reused' }
+
+    # Restore refuses a changed backup, never overwrites a different launcher and keeps replaced settings.
+    Remove-Item $launcher
+    'private' | Set-Content $config
+    & $manage @settings -Restore $folder | Out-Null
+    if ((Get-Content $launcher) -ne 'old launcher' -or (Get-FileHash $config).Hash -ne $before -or
+        !(Get-ChildItem "$root\config" -Filter 'private settings.json.replaced-*')) { throw 'Restore failed' }
+    'someone else' | Set-Content $launcher
+    Assert-Rejection { & $manage @settings -Restore $folder } 'different launcher'
+    if ((Get-Content $launcher) -ne 'someone else') { throw 'Restore overwrote a launcher' }
+    Add-Content "$folder\settings\private settings.json" 'tamper'
+    Assert-Rejection { & $manage @settings -Restore $folder } 'missing or changed'
+    if (!(Test-Path "$folder\manifest.json")) { throw 'Backup lost' }
+
+    # A failed activation leaves the junction and creates no staging junction.
+    Assert-Rejection { & $manage @settings -Activate 1.2.9 -ExpectedCurrent 1.2.3 } 'Cannot find'
+    if ((Get-Item "$root\current").LinkTarget -ne "$root\versions\1.2.3" -or
+        (Get-ChildItem $root -Force -Filter '.next-*')) { throw 'Failed activation changed state' }
+
+    # Provisioning must never edit firewall rules.
+    if (Select-String -Path "$PSScriptRoot\..\scripts\*.ps1" -Pattern 'NetFirewall|netsh|advfirewall') { throw 'Firewall change' }
+    'Verified upgrade, task preview, background host, backups and rollback.'
 } finally {
     # Unlink test junctions explicitly before removing their targets. Recursive deletion
     # can treat them as volume mount points on Windows Server.
