@@ -143,6 +143,16 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal(new ServerOptions(IPAddress.Loopback, 9876), ServerOptions.Resolve(path, "127.0.0.1", "9876", Env));
     }
 
+    [Fact]
+    public void AllowedHostsAreReadAndValidated()
+    {
+        var path = Path.Combine(temp.FullName, "hosts.json");
+        File.WriteAllText(path, """{"server":{"allowedHosts":["Bridge.Example."]}}""");
+        Assert.Equal(["bridge.example"], ServerOptions.Resolve(path, null, null, _ => null).AllowedHosts);
+        File.WriteAllText(path, """{"server":{"allowedHosts":["http://bridge.example:8765"]}}""");
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
+    }
+
     [Theory]
     [InlineData("localhost", "9000")]
     [InlineData("0", "9000")]
@@ -218,6 +228,28 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal(70, status["attributes"]!["batteryPercent"]!.GetValue<int>());
         using var response = await client.GetAsync("/dump");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await app.StopAsync();
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1:8799", HttpStatusCode.OK)]
+    [InlineData("[::1]:8799", HttpStatusCode.OK)]
+    [InlineData("192.168.1.5", HttpStatusCode.OK)]
+    [InlineData("localhost:8799", HttpStatusCode.OK)]
+    [InlineData("Bridge.Example:8765", HttpStatusCode.OK)]
+    [InlineData("evil.example:8799", HttpStatusCode.MisdirectedRequest)]
+    [InlineData("localhost.evil.example", HttpStatusCode.MisdirectedRequest)]
+    public async Task HostHeaderIsRestrictedToExpectedNames(string host, HttpStatusCode expected)
+    {
+        using var log = new BridgeLog(temp.FullName);
+        await using var app = Rest.Build(new(IPAddress.Loopback, 0) { AllowedHosts = ["bridge.example"] },
+            new FixturePlatform(ups), new Catalog(bundled, null), log, null, temp.FullName);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/snapshot");
+        request.Headers.Host = host;
+        using var response = await client.SendAsync(request);
+        Assert.Equal(expected, response.StatusCode);
         await app.StopAsync();
     }
 
