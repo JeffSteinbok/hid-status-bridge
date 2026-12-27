@@ -302,6 +302,31 @@ public sealed class SnapshotTests : IDisposable
     }
 
     [Fact]
+    public async Task DashboardUsesOneSnapshotRequestAndNoLegacyPoll()
+    {
+        await Serve(async client =>
+        {
+            var page = await client.GetStringAsync("/");
+            Assert.Single(page.Split("fetch(").Skip(1));
+            Assert.Contains("fetch('/v1/snapshot'", page);
+            Assert.DoesNotContain("innerHTML", page);
+        });
+    }
+
+    [Fact]
+    public void BundledGeometryHintsPreserveUnitsAndSemanticDefaults()
+    {
+        var deck = catalog.Templates.Single(t => t.Model == "Stream Deck MK.2");
+        Assert.Equal("mdi:table-row", EntityMetadata.Describe(deck, "keyRows").Icon);
+        Assert.Equal("mdi:table-column", EntityMetadata.Describe(deck, "keyColumns").Icon);
+        var width = EntityMetadata.Describe(deck, "keyWidthPixels");
+        Assert.Equal("mdi:arrow-expand-horizontal", width.Icon);
+        Assert.Equal("px", width.Unit);
+        Assert.Equal("mdi:arrow-expand-vertical", EntityMetadata.Describe(deck, "keyHeightPixels").Icon);
+        Assert.Equal("mdi:monitor", EntityMetadata.Describe(deck, "lcdWidthPixels").Icon);
+    }
+
+    [Fact]
     public void CustomHintsAndFallbacksDoNotChangeFieldKeys()
     {
         var template = Custom("""{"myReading":{"kind":"outputWatts","name":"Pump","icon":"mdi:pump"}}""")
