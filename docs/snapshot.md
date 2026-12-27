@@ -106,3 +106,19 @@ For example, for an integer report field named `pumpWatts`, add this property al
 Run `hidstatus validate <directory>` before restarting. Unknown fields, incompatible kinds,
 invalid icon syntax and extra properties fail validation. Names and icons are public data.
 Use only trusted numeric mappings and public labels. Templates cannot run code.
+
+## Dashboard icons
+
+The dashboard reads only `/v1/snapshot` once per refresh. Opening it uses the same
+profile key and identity handling as any other snapshot request. Each field's resolved
+`entity` supplies its label, unit and icon semantics, including for custom field keys.
+Leave `icon` unset on standard measurements so Home Assistant can choose class icons
+and the dashboard can show battery level and AC connection state.
+
+For a custom load reading, use `"rackLoad": {"kind":"loadPercent","name":"Rack load","icon":"mdi:gauge"}`
+inside `entities`. A static hint replaces the kind's icon and clears its on/off hints.
+The dashboard tries the current boolean state's hint first, then the static hint.
+It draws a small local set of SVGs, including the bundled templates' gauge, table,
+dimension and monitor symbols. Other valid MDI names remain in the API and fall back
+to a class or generic symbol on the page. No icon library or network lookup is needed.
+Missing readings always show “Unavailable” with a separate symbol.
