@@ -4,6 +4,14 @@
   "vid": "0x0FD9",
   "pid": "0x0080",
   "usagePage": 12,
+  "entities": {
+    "keyRows": { "icon": "mdi:table-row" },
+    "keyColumns": { "icon": "mdi:table-column" },
+    "keyWidthPixels": { "icon": "mdi:arrow-expand-horizontal" },
+    "keyHeightPixels": { "icon": "mdi:arrow-expand-vertical" },
+    "lcdWidthPixels": { "icon": "mdi:monitor" },
+    "lcdHeightPixels": { "icon": "mdi:monitor" }
+  },
   "reports": {
     "keyRows": { "id": 8, "offset": 1, "type": "u8" },
     "keyColumns": { "id": 8, "offset": 2, "type": "u8" },

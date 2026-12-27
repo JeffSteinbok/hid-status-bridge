@@ -3,6 +3,7 @@ using HidStatusBridge;
 
 const string usage = """
     hidstatus list
+    hidstatus choices [--config <file>]
     hidstatus validate [template-directory]
     hidstatus dump <interface-index> <decimal-feature-id> [--offset <payload-index>]
     hidstatus serve [--config <file>] [--bind <ip>] [--port <number>] [--templates <directory>]
@@ -43,6 +44,15 @@ try
         return 0;
     }
 
+
+    if (args is ["choices"] or ["choices", "--config", _])
+    {
+        var options = ServerOptions.Resolve(args.Length == 3 ? args[2] : null, null, null,
+            Environment.GetEnvironmentVariable);
+        var catalog = new Catalog(bundled, options.TemplateDirectory ?? Documents.User("templates"));
+        Print(DeviceSelection.Choices(platform, catalog));
+        return 0;
+    }
 
     if (args[0] == "dump" && args.Length is 3 or 5 && int.TryParse(args[1], out var index)
         && byte.TryParse(args[2], out var id))

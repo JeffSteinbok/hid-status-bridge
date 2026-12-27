@@ -4,6 +4,9 @@
   "vid": "0x0764",
   "pid": "0x0601",
   "usagePage": 132,
+  "entities": {
+    "loadPercent": { "icon": "mdi:gauge" }
+  },
   "reports": {
     "batteryPercent": { "id": 8, "offset": 1, "type": "u8" },
     "runtimeSeconds": { "id": 8, "offset": 2, "type": "u16le" },
