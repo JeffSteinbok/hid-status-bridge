@@ -1,14 +1,23 @@
 # HidStatusBridge
 
-[![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases)
+> [!TIP]
+> ## Help us support more HID devices
+> Have a device you can test? Follow the [mapping guide](docs/mapping.md) and share your tested template in a pull request. If you don't have a template yet, [tell us which model you can test](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml).
 
-**Read USB HID status from a local REST endpoint.** Connect a UPS to a Windows machine, [select a device](#configuration), run `hidstatus serve --config bridge.yaml`, and poll `/status` for battery charge, runtime, voltage and measured power. No vendor service or cloud account required.
+[![CI](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffSteinbok/hid-status-bridge/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hid-status-bridge?display_name=tag)](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest)
 
-[Quickstart](#quickstart) · [Compatibility](#compatibility) · [Device templates](templates) · [Configuration](docs/reference.md) · [Report a model](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) · [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases)
+**Read USB HID status from a local REST endpoint.** Connect a UPS or Stream Deck to a Windows PC and choose which devices to share. Check readings in the dashboard or request normalized JSON from the API. No vendor service or cloud account required.
 
-```text
-USB device  ->  Windows HID adapter  ->  JSON template  ->  GET /status
-                list / masked dump       feature map       normalized JSON
+[Quickstart](#quickstart) · [Compatibility](#compatibility) · [Device templates](templates) · [Configuration](#configuration) · [Latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest)
+
+```mermaid
+flowchart TD
+    USB["USB HID device"] --> HID["Windows HID adapter"]
+    HID -->|"Local diagnostics"| CLI["list / masked dump"]
+    HID -->|"Selected devices"| Decode["Decode feature reports"]
+    Template["JSON device template"] -->|"Field mapping"| Decode
+    Decode -->|"Normalized JSON"| Status["GET /status"]
+    Decode -->|"Discovery and readings"| Snapshot["GET /v1/snapshot"]
 ```
 
 - **Discover before decoding.** List interfaces and advertised feature IDs without printing serial numbers or device paths.
@@ -17,28 +26,45 @@ USB device  ->  Windows HID adapter  ->  JSON template  ->  GET /status
 
 ## Quickstart
 
-Use Windows and the [.NET 10 SDK](https://learn.microsoft.com/en-us/dotnet/core/install/windows). In PowerShell:
+### Install on Windows x64
+
+Download **`hidstatus-win-x64.zip`** from **Assets** on the [latest GitHub release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest). Skip the **Source code** archives. The Windows ZIP includes the .NET runtime, so you don't need to install .NET or the SDK.
+
+Extract the entire ZIP to a new folder. Keep the DLLs, `templates` and `schemas` beside `hidstatus.exe`. Connect your device and open PowerShell in that folder under the Windows account that will run the bridge.
 
 ```powershell
-git clone https://github.com/JeffSteinbok/hid-status-bridge.git
-cd hid-status-bridge
-dotnet publish src\CLI -c Release -o artifacts\app
-cd artifacts\app
-.\hidstatus.exe list
+.\hidstatus.exe version
+.\hidstatus.exe validate
 .\hidstatus.exe choices
 ```
 
-Check the installed build with `.\hidstatus.exe version`. The published Windows ZIP contains the executable, schemas and bundled templates; it does not include or require a cloud account.
+Check that the version matches the release and the bundled templates validate. Keep the output of `choices` private.
 
-Alternatively, when a Windows x64 ZIP is available under [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases), extract **the entire archive** and run the last two commands there. The self-contained ZIP includes the runtime, schemas and catalog.
+## Configuration
 
-Copy only the desired `deviceId` into [bridge.yaml](#configuration) and start `.\hidstatus.exe serve --config bridge.yaml`. Without an explicit selection the bridge shares **no devices**, even on loopback.
+**No devices are shared by default**, even on loopback. Save the following as `bridge.yaml` beside `hidstatus.exe`. Replace the example ID with the `deviceId` from `choices` for the device you want to share. Add one quoted ID per line for additional devices. A device with a `null` ID cannot be shared. See [device selection](docs/reference.md#select-devices) for details.
 
-Open [the dashboard](http://127.0.0.1:8765/) to see current readings. It refreshes every 30 seconds while visible. To query the same data from a second terminal, run the following commands.
+```yaml
+server:
+  bindAddress: "127.0.0.1"
+  port: 8765
+deviceIds:
+  - "0123456789abcdef0123456789abcdef"
+```
+
+The API is unauthenticated. Keep it on loopback unless you have set up network isolation and an authenticated TLS proxy.
+
+### Start and verify
 
 ```powershell
-$ups = Invoke-RestMethod http://127.0.0.1:8765/status
-$ups[0].attributes
+.\hidstatus.exe serve --config .\bridge.yaml
+```
+
+Leave that window open. Check that [the device list](http://127.0.0.1:8765/devices) shows only the devices you selected. Open [the dashboard](http://127.0.0.1:8765/) for readings or query the API from a second PowerShell window.
+
+```powershell
+$devices = Invoke-RestMethod http://127.0.0.1:8765/status
+$devices.attributes
 ```
 
 Example from the [synthetic fixture](fixtures/status.json), abbreviated:
@@ -52,7 +78,13 @@ Example from the [synthetic fixture](fixtures/status.json), abbreviated:
 }
 ```
 
-An empty array means no selected unit is available. Check `hidstatus choices` locally and follow the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server.
+If `/status` returns `[]`, check the USB connection and compare `bridge.yaml` with `.\hidstatus.exe choices`. For an unlisted model, see the [mapping guide](docs/mapping.md). Press Ctrl+C to stop the server. Restart after changing your selection.
+
+## Upgrade
+
+1. Download `hidstatus-win-x64.zip` from the [latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest) and extract it into a fresh folder.
+2. Stop the old server. Copy your `bridge.yaml` to the new folder. Keep the same Windows account and preserve `%LOCALAPPDATA%\HidStatusBridge\identity` so device IDs stay stable.
+3. Repeat the [version, validation and device checks](#install-on-windows-x64) in the new folder. If your old configuration lacks `deviceIds`, [select devices](#configuration) before starting. [Start and verify](#start-and-verify) the new version.
 
 ## Compatibility
 
@@ -60,20 +92,17 @@ An empty array means no selected unit is available. Check `hidstatus choices` lo
 
 | OS | Live HID access |
 | --- | --- |
-| Windows | Native Windows HID supports discovery and read-only feature reports. Run in the console or as a Windows service. |
-| macOS | [Planned (#3)](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). The adapter is a stub. |
-| Linux | No HID adapter. Offline template validation and shared tests work. |
-
-[CI](.github/workflows/ci.yml) builds, runs tests and validates templates on all three systems without physical devices.
+| Windows | **Supported.** Discover devices and read feature reports in the console or as a Windows service. |
+| macOS | [Coming soon (#3)](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). Live HID access is not yet available. |
 
 ### Verified devices
 
 | Model | USB VID:PID | HID usage page | Tested on | Verified readings |
 | --- | --- | --- | --- | --- |
 | CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Windows | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
-| Elgato Stream Deck MK.2 ([template](https://github.com/JeffSteinbok/hid-status-bridge/blob/a461e259bb39c7ec9e7df3d3264987efff987818/templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | [Windows (PR #5)](https://github.com/JeffSteinbok/hid-status-bridge/pull/5) | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
+| Elgato Stream Deck MK.2 ([template](templates/elgato-stream-deck-mk2.json)) | `0x0FD9:0x0080` | Consumer `0x0C` (12), usage 1 | [Windows (PR #5)](https://github.com/JeffSteinbok/hid-status-bridge/pull/5) | 3 × 5 layout, 72 × 72 px key images, 480 × 272 px display and configured sleep timeout (disabled during testing) |
 
-Stream Deck support requires a build that includes [PR #5](https://github.com/JeffSteinbok/hid-status-bridge/pull/5). Check its merge status for availability on `main`. The bridge does not read key presses or detect whether the display is asleep.
+The bridge does not read key presses or detect whether the Stream Deck display is asleep.
 
 `hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Check the [mapping](docs/mapping.md) against your device display, settings or specifications before relying on the readings.
 
@@ -81,21 +110,17 @@ For another model, [request support or report a match](https://github.com/JeffSt
 
 HidStatusBridge monitors status only. It cannot shut down a UPS.
 
-## Configuration
+## Build from source
 
-For a UPS-only setup, run `.\hidstatus.exe choices` under the account that will run the bridge. Find the CyberPower row and replace the synthetic ID below with its `deviceId`. Save as `bridge.yaml` beside the executable and run `.\hidstatus.exe serve --config bridge.yaml`.
+For development, install the [.NET 10 SDK](https://learn.microsoft.com/en-us/dotnet/core/install/windows) and run these commands in PowerShell from the repository root on Windows.
 
-```yaml
-server:
-  bindAddress: "127.0.0.1"
-  port: 8765
-deviceIds:
-  - "0123456789abcdef0123456789abcdef"
+```powershell
+dotnet publish src\CLI -c Release -o artifacts\app
+Set-Location artifacts\app
+.\hidstatus.exe choices
 ```
 
-To share a Stream Deck too, add its own quoted ID on a second list line and restart. New devices stay private. [Upgrading or using a service account?](docs/reference.md#select-devices)
-
-The API is unauthenticated. Keep it on loopback unless you have set up network isolation and an authenticated TLS proxy.
+Continue with [configuration](#configuration).
 
 ## Guides
 
