@@ -1,0 +1,16 @@
+{
+  "vendor": "Elgato",
+  "model": "Stream Deck MK.2",
+  "vid": "0x0FD9",
+  "pid": "0x0080",
+  "usagePage": 12,
+  "reports": {
+    "keyRows": { "id": 8, "offset": 1, "type": "u8" },
+    "keyColumns": { "id": 8, "offset": 2, "type": "u8" },
+    "keyWidthPixels": { "id": 8, "offset": 3, "type": "u16le" },
+    "keyHeightPixels": { "id": 8, "offset": 5, "type": "u16le" },
+    "lcdWidthPixels": { "id": 8, "offset": 7, "type": "u16le" },
+    "lcdHeightPixels": { "id": 8, "offset": 9, "type": "u16le" },
+    "sleepTimeoutSeconds": { "id": 10, "offset": 2, "type": "i32le", "lengthPrefixed": true, "minimum": 0 }
+  }
+}
