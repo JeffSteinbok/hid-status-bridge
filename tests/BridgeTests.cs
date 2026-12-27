@@ -199,9 +199,11 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
         var html = await page.Content.ReadAsStringAsync();
         Assert.Contains("Device status", html);
-        foreach (var route in new[] { "/favicon.ico", "/favicon-16.png", "/favicon-32.png", "/apple-touch-icon.png" })
+        Assert.DoesNotContain("9bf4d3", html);
+        Assert.DoesNotContain("http", html.Replace("http://www.w3.org/2000/svg", ""));
+        foreach (var route in new[] { "/favicon.ico", "/favicon-16.png", "/favicon-32.png", "/apple-touch-icon.png", "/logo.png" })
         {
-            Assert.Contains($"href=\"{route}\"", html);
+            Assert.Contains(route == "/logo.png" ? "src=\"/logo.png\"" : $"href=\"{route}\"", html);
             using var icon = await client.GetAsync(route);
             Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
             Assert.Equal(route.EndsWith(".ico") ? "image/x-icon" : "image/png", icon.Content.Headers.ContentType?.MediaType);
