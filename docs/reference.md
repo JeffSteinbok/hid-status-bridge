@@ -66,3 +66,9 @@ Use a dedicated account with service logon rights, read access to the installati
 ## Logs and privacy
 
 Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Set an absolute `HIDSTATUS_HOME` to relocate per-user `logs`, `templates` and `identity` for an isolated instance. Keep configuration, logs and captures out of Git. Use only synthetic observations in public examples.
+
+## Isolated and development instances
+
+Windows resolves per-user folders through system APIs and ignores `LOCALAPPDATA` or `APPDATA` overrides in the environment, so `HIDSTATUS_HOME` is the supported way to give an instance its own identity, templates and logs.
+
+Only one agent or person should restart a shared development instance (for example the one on port 8766) at a time. Stop it by listening port and executable path, not by a saved PID file, which goes stale. A production host may bind a specific LAN address such as `192.168.1.82:5000` rather than loopback, so health checks must use that exact address and port.
