@@ -15,7 +15,7 @@ Reads are synchronous hardware queries on demand. Avoid tight polling; start wit
 
 ## Settings
 
-Pass `--config` explicitly. `.json`, `.yml` and `.yaml` use the same case-sensitive keys. For example:
+Pass `--config` explicitly. `.json`, `.yml` and `.yaml` follow the same [configuration schema](../schemas/config.schema.json) with case-sensitive keys. For example:
 
 ```json
 { "server": { "bindAddress": "127.0.0.1", "port": 8765 } }
@@ -25,6 +25,9 @@ Pass `--config` explicitly. `.json`, `.yml` and `.yaml` use the same case-sensit
 | --- | --- | --- | --- |
 | `server.bindAddress` | `HIDSTATUS_SERVER_BINDADDRESS` | `--bind` | `127.0.0.1` |
 | `server.port` | `HIDSTATUS_SERVER_PORT` | `--port` | `8765` |
+| `templateDirectory` | `HIDSTATUS_TEMPLATEDIRECTORY` | `--templates` | Per-user templates |
+
+To use a separate local catalog, add `templateDirectory: ./local` alongside `server` in YAML. The directory must exist. Relative paths in the file resolve beside that file. CLI and environment paths resolve from the working directory. This replaces the user layer for `serve` only. Bundled mappings remain available. Use `validate ./local` to check your files. Standalone `dump` uses the default user layer.
 
 CLI overrides environment, then file, then defaults. Use an IP literal (not a hostname or URL) and an integer port from 1 to 65535. For example, `hidstatus serve --config bridge.yaml --bind ::1 --port 9123` listens on IPv6 loopback. Wildcards like `0.0.0.0` expose device inventory and status to other machines; use loopback behind an authenticated reverse proxy instead.
 

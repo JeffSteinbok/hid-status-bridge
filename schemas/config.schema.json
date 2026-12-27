@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["server"],
+  "properties": {
+    "templateDirectory": { "type": "string", "pattern": "\\S" },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bindAddress": { "type": "string", "pattern": "\\S" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    }
+  }
+}

@@ -117,6 +117,31 @@ public sealed class BridgeTests : IDisposable
     public void InvalidEndpointsFailClosed(string address, string port) =>
         Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(null, address, port, _ => null));
 
+    [Theory]
+    [InlineData("x.json", """{"server":{"port":"123"}}""")]
+    [InlineData("x.json", """{"server":{"port":1,"port":2}}""")]
+    [InlineData("x.yml", "server:\n  port: '123'")]
+    [InlineData("x.yml", "server:\n  port: 0")]
+    [InlineData("x.yml", "server:\n  port: 1\n  port: 2")]
+    [InlineData("x.yml", "server:\n  typo: 1")]
+    public void ConfigRejectsInvalidSettingsEvenWithOverrides(string file, string text)
+    {
+        var path = Path.Combine(temp.FullName, file);
+        File.WriteAllText(path, text);
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, "9000", _ => null));
+    }
+
+    [Fact]
+    public void TemplateDirectoryResolvesBesideConfigUnlessOverridden()
+    {
+        var path = Path.Combine(temp.FullName, "bridge.yaml");
+        File.WriteAllText(path, "server: {}\ntemplateDirectory: local");
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Resolve(path, null, null, _ => null));
+        var local = temp.CreateSubdirectory("local");
+        Assert.Equal(local.FullName, ServerOptions.Resolve(path, null, null, _ => null).TemplateDirectory);
+        Assert.Equal(bundled, ServerOptions.Resolve(path, null, null, _ => null, bundled).TemplateDirectory);
+    }
+
     private sealed class FixturePlatform(Device device) : IHidPlatform, IHidInterface
     {
         public Device Info => device;

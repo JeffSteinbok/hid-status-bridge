@@ -5,7 +5,7 @@ const string usage = """
     hidstatus list
     hidstatus validate [template-directory]
     hidstatus dump <interface-index> <decimal-feature-id> [--offset <payload-index>]
-    hidstatus serve [--config <file>] [--bind <ip>] [--port <number>]
+    hidstatus serve [--config <file>] [--bind <ip>] [--port <number>] [--templates <directory>]
     hidstatus version
     Dump reads one feature. Only mapped bytes and the optional single offset are visible.
     """;
@@ -43,7 +43,7 @@ try
         return 0;
     }
 
-    var catalog = new Catalog(bundled, Documents.User("templates"));
+
     if (args[0] == "dump" && args.Length is 3 or 5 && int.TryParse(args[1], out var index)
         && byte.TryParse(args[2], out var id))
     {
@@ -56,6 +56,7 @@ try
         }
         var device = platform.Discover().SingleOrDefault(d => d.Info.InterfaceIndex == index)
             ?? throw new InvalidDataException("Unknown interface index. Run list again.");
+        var catalog = new Catalog(bundled, Documents.User("templates"));
         var bytes = Reports.Mask(id, device.ReadFeature(id), catalog.Match(device.Info), sample);
         Print(new { device.Info, id, bytes });
         return 0;
@@ -64,11 +65,12 @@ try
     {
         var flags = new Dictionary<string, string>();
         for (int i = 1; i < args.Length; i += 2)
-            if (args[i] is not ("--config" or "--bind" or "--port") || i + 1 == args.Length
+            if (args[i] is not ("--config" or "--bind" or "--port" or "--templates") || i + 1 == args.Length
                 || !flags.TryAdd(args[i], args[i + 1]))
                 throw new InvalidDataException(usage);
         var options = ServerOptions.Resolve(flags.GetValueOrDefault("--config"), flags.GetValueOrDefault("--bind"),
-            flags.GetValueOrDefault("--port"), Environment.GetEnvironmentVariable);
+            flags.GetValueOrDefault("--port"), Environment.GetEnvironmentVariable, flags.GetValueOrDefault("--templates"));
+        var catalog = new Catalog(bundled, options.TemplateDirectory ?? Documents.User("templates"));
         await using var app = Rest.Build(options, platform, catalog, log,
             OperatingSystem.IsWindows() ? WindowsPlatform.ConfigureService : null);
         await app.RunAsync();
