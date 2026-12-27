@@ -54,7 +54,15 @@ try {
     }
     'Verified upgrade, task preview, background host and rollback.'
 } finally {
-    # Only the private directory allocated by this test. DirectoryInfo does not traverse junctions.
+    # Unlink test junctions explicitly before removing their targets. Recursive deletion
+    # can treat them as volume mount points on Windows Server.
     if ($temp.Parent.FullName -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
-        $temp.Name.StartsWith('Bridge upgrade ')) { $temp.Delete($true) }
+        $temp.Name.StartsWith('Bridge upgrade ')) {
+        if (Test-Path -LiteralPath $root) {
+            foreach ($child in Get-ChildItem -LiteralPath $root -Force -Directory) {
+                if ($child.LinkType -eq 'Junction') { [IO.Directory]::Delete($child.FullName, $false) }
+            }
+        }
+        $temp.Delete($true)
+    }
 }
