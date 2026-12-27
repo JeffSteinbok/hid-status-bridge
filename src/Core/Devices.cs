@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace HidStatusBridge;
 
 public record Device(int InterfaceIndex, string Vid, string Pid, int? UsagePage, int? Usage,
-    int? FeatureLength, byte[] FeatureIds);
+    int? FeatureLength, IReadOnlyList<byte> FeatureIds);
 
 public interface IHidPlatform
 {
