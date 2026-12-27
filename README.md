@@ -40,12 +40,12 @@ The installer needs no administrator rights and installs for your Windows accoun
 1. Download **`HidStatusBridge-<version>-win-x64-setup.exe`** and its **`.sha256`** from **Assets** on the [latest release](https://github.com/JeffSteinbok/hid-status-bridge/releases/latest). Compare the hash with the `sha256:` digest beside the asset.
 
    ```powershell
-   (Get-FileHash "$env:USERPROFILE\Downloads\HidStatusBridge-0.2.0-win-x64-setup.exe" -Algorithm SHA256).Hash
+   (Get-FileHash "$env:USERPROFILE\Downloads\HidStatusBridge-0.3.0-win-x64-setup.exe" -Algorithm SHA256).Hash
    ```
 
-2. Run it. The installer is **unsigned**, so Windows SmartScreen may say "Windows protected your PC". Check the hash first, then choose **More info** and **Run anyway**.
+2. Run it. The installer and ZIP are **not code-signed**, so Windows SmartScreen may say "Windows protected your PC". Check the hash first, then choose **More info** and **Run anyway**. Never run a file whose hash differs.
 3. It installs under `%LOCALAPPDATA%\HidStatusBridge` (the layout in the [sign-in guide](docs/windows-launcher.md#prepare-a-versioned-installation)): the release goes to `versions\<version>`, `current` is a junction to it, and a scheduled task named `HidStatusBridge` runs `hidstatus-background.exe serve --wait-for-address --watchdog` hidden and without elevation. The task starts 30 seconds after sign-in and repeats every five minutes to restart a missing bridge. See [recovery behavior](docs/windows-launcher.md#recovery-behavior).
-4. A first install creates `config\bridge.json` on `127.0.0.1:8765` with **no devices selected**, so nothing is shared yet. Run `hidstatus.exe choices` from `%LOCALAPPDATA%\HidStatusBridge\current`, then follow [step 3 and 4 below](#install) to add `deviceIds` to that file. Restart the task afterwards.
+4. A first install creates `config\bridge.json` on `127.0.0.1:8765` with **no devices selected**, so nothing is shared yet. Run `hidstatus.exe choices` from `%LOCALAPPDATA%\HidStatusBridge\current`, then add the `deviceId` of each device you want to share to `deviceIds` in that file, as in [ZIP steps 3 and 4](#zip-manual). Restart the task afterwards.
 
    ```powershell
    $root = Join-Path $env:LOCALAPPDATA HidStatusBridge
@@ -53,7 +53,7 @@ The installer needs no administrator rights and installs for your Windows accoun
    Stop-ScheduledTask HidStatusBridge; Start-ScheduledTask HidStatusBridge
    ```
 
-The installer **never changes the firewall**. The bridge listens on loopback by default, which needs no rule. If you bind a LAN address for Home Assistant on another computer, add an inbound rule yourself, limited to the trusted client and the bridge port, for example `New-NetFirewallRule` as an administrator with `-LocalPort 8765 -RemoteAddress <client> -Program "%LOCALAPPDATA%\HidStatusBridge\current\hidstatus-background.exe"`. The API is unauthenticated.
+If an installed task already exists, the installer **never replaces it** (see [Upgrade](#upgrade)). It also **never changes the firewall**. The bridge listens on loopback by default, which needs no rule. If you bind a LAN address for Home Assistant on another computer, add an inbound rule yourself, limited to the trusted client and the bridge port, for example `New-NetFirewallRule` as an administrator with `-LocalPort 8765 -RemoteAddress <client> -Program "%LOCALAPPDATA%\HidStatusBridge\current\hidstatus-background.exe"`. The API is unauthenticated.
 
 **Silent install and testing.** `HidStatusBridge-<version>-win-x64-setup.exe /VERYSILENT /TASKS=startnow` installs and starts it. `/DIR="C:\path"` chooses another folder, `/PORT=n` sets the port of a new config file and `/TASKNAME=HidStatusBridge-Test` registers a separately named task. Use all three with `/TASKS=""` to try the installer without touching a real bridge. Setup logs to `tools\install.log` in the install folder.
 
@@ -65,7 +65,7 @@ Run these steps in PowerShell as the Windows account that will run the bridge. E
 
 ```powershell
 # Set these once. Take the version from the release tag without the "v".
-$version = '0.2.0'
+$version = '0.3.0'
 $root    = Join-Path $env:LOCALAPPDATA HidStatusBridge
 $config  = "$root\config\bridge.json"
 $exe     = "$root\versions\$version\hidstatus.exe"
@@ -126,7 +126,7 @@ Open the [dashboard](http://127.0.0.1:8765/) for readings. If `/status` returns 
 
 ## Start at sign-in and recover from failures
 
-The installer already did all of this. For a ZIP install, this needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use v0.2.0 or newer, or the foreground run above. Use PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
+The installer already did all of this. For a ZIP install, this needs a release whose ZIP contains `Manage-HidStatusBridge.ps1` and `hidstatus-background.exe`. Releases up to v0.1.1 don't include them, so use v0.2.0 or newer, or the foreground run above. It needs PowerShell 7.2 or newer. The task runs under your own Windows account, hidden and without elevation. The helper never changes the firewall, so keep network access restricted to trusted clients.
 
 Stop any foreground bridge first, then run these from the folder you installed in step 2. They use the variables from [Install](#install).
 
@@ -146,12 +146,21 @@ More detail, backups and a test-task procedure are in the [Windows sign-in guide
 
 ## Upgrade
 
-**With the installer:** download and verify the newer `...-setup.exe` as in [Install](#installer-recommended) and run it. Choose the same folder (it is remembered). It stops the task, adds `versions\<new>` beside the old one, switches the `current` junction, then starts the task again if it was running. Your `config`, `identity` and every earlier version stay, so rolling back is the switch in step 5 below. Remove old versions with step 6 once the new one has survived a sign-in. To change a registered task's definition, uninstall and reinstall; the installer never replaces an existing task.
+> [!IMPORTANT]
+> Since v0.3.0 the server rejects requests whose `Host` header is not an IP literal, `localhost` or a name in `server.allowedHosts` (it answers `421`). If Home Assistant or another client reaches the bridge by a DNS name, add that name to `allowedHosts` in your config **before** upgrading from an older version: `"server": { "allowedHosts": ["bridge.example"] }`. Names only, no port or scheme. Clients using an IP address or `localhost` need no change. See [settings](docs/reference.md#settings).
+
+### How upgrades and the version junction work
+
+Every release lives in its own folder, `%LOCALAPPDATA%\HidStatusBridge\versions\<version>`. `current` is a junction (a folder link) that points at exactly one of them, and the scheduled task always starts `current\hidstatus-background.exe`. An upgrade therefore never overwrites a release: it adds a new folder, stops the task, repoints `current`, and starts the task again. Your `config` and `identity` folders sit outside every release and are never touched. The previous version stays on disk and the old link is kept as `.previous-<guid>`, so rolling back is the same switch pointed at the old version. The installer and the ZIP steps below do the same thing; the installer just does it for you.
+
+**With the installer:** download and verify the newer `...-setup.exe` as in [Install](#installer-recommended) and run it. Choose the same folder (it is remembered). It stops the task, adds `versions\<new>` beside the old one, switches `current`, then starts the task again if it was running. Your `config`, `identity` and every earlier version stay. To roll back, use the [ZIP switch in step 5](#zip-upgrade-rollback), pointing `$old` and `$new` at the two version folders. Remove old versions with step 6 once the new one has survived a sign-in. **The installer never replaces an existing `HidStatusBridge` task.** To change a registered task's definition, uninstall and reinstall.
+
+<a id="zip-upgrade-rollback"></a>
 
 **With the ZIP:** do not edit the installed release. Add the new version beside it, check your existing settings against it, switch, then verify. Rolling back is the same switch in reverse.
 
 ```powershell
-$old = '0.1.1'; $new = '0.2.0'      # the installed and the new version
+$old = '0.2.0'; $new = '0.3.0'      # the installed and the new version
 $exe = "$root\versions\$new\hidstatus.exe"
 ```
 
