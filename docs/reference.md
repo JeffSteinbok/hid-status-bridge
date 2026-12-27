@@ -17,10 +17,10 @@ Reads are synchronous hardware queries on demand. Avoid tight polling; start wit
 
 ## Select devices
 
-**Upgrade:** Stop the previous host before editing its configuration. Preserve the same Windows account and `%LOCALAPPDATA%\HidStatusBridge\identity` directory. A missing config, a legacy file without `deviceIds`, or an empty array shares nothing. Restart after editing. Remove an ID and restart to revoke access. Clear previously exported data separately in downstream clients.
+**Upgrading:** Stop the previous host before editing its configuration. Preserve the same Windows account and `%LOCALAPPDATA%\HidStatusBridge\identity` directory (see [Upgrade](../README.md#upgrade)). A missing config, a legacy file without `deviceIds`, or an empty array shares nothing. Restart after editing. Remove an ID and restart to revoke access. Clear previously exported data separately in downstream clients.
 
 1. Run `.\hidstatus.exe choices` locally as the serving user. Use `choices --config bridge.yaml` if the file specifies a custom catalog. For full local discovery use `list`. Neither command reads telemetry.
-2. Copy each desired `deviceId` into the top-level array. Keep IDs private. The following example uses an invented UPS ID. See [YAML](../README.md#configuration) or the equivalent JSON below.
+2. Copy each desired `deviceId` into the top-level array. Keep IDs private. The following example uses an invented UPS ID. The [install guide](../README.md#install) shows a JSON file. YAML takes the same keys.
 3. Start `.\hidstatus.exe serve --config bridge.json` and verify `/devices` before enabling clients. Use the matching filename for YAML. For a service, perform selection under its account first.
 
 Every ID must be a unique string of exactly 32 lowercase hexadecimal characters. Quote IDs in YAML. Invalid selections stop startup. Unknown or disconnected IDs match nothing. Units with missing or ambiguous serials show `deviceId: null` in local choices and cannot be shared. Matching reads identity metadata locally before any feature reads. The bridge never selects by model, enumeration order or USB port. Only use hardware with truthful unique serials. See [identity limitations](snapshot.md).
@@ -38,7 +38,7 @@ Pass `--config` explicitly. `.json`, `.yml` and `.yaml` follow the same [configu
 
 | Key | Environment | CLI | Default |
 | --- | --- | --- | --- |
-| `deviceIds` | — | — | `[]` |
+| `deviceIds` | none | none | `[]` |
 | `server.bindAddress` | `HIDSTATUS_SERVER_BINDADDRESS` | `--bind` | `127.0.0.1` |
 | `server.port` | `HIDSTATUS_SERVER_PORT` | `--port` | `8765` |
 | `templateDirectory` | `HIDSTATUS_TEMPLATEDIRECTORY` | `--templates` | Per-user templates |
@@ -67,8 +67,6 @@ Use a dedicated account with service logon rights, read access to the installati
 
 Structured JSON events go to stderr and `%APPDATA%\HidStatusBridge\logs` on Windows. Files roll daily or at approximately 1 MiB, retaining seven files. Logging accepts port, loopback flag, report ID and exception type, never device paths, raw payloads or exception text. Local configuration errors may name a field or template file on stderr; review before sharing. Set an absolute `HIDSTATUS_HOME` to relocate per-user `logs`, `templates` and `identity` for an isolated instance. Keep configuration, logs and captures out of Git. Use only synthetic observations in public examples.
 
-## Isolated and development instances
+## Isolated instances
 
-Windows resolves per-user folders through system APIs and ignores `LOCALAPPDATA` or `APPDATA` overrides in the environment, so `HIDSTATUS_HOME` is the supported way to give an instance its own identity, templates and logs.
-
-Only one agent or person should restart a shared development instance (for example the one on port 8766) at a time. Stop it by listening port and executable path, not by a saved PID file, which goes stale. A production host may bind a specific LAN address such as `192.168.1.82:5000` rather than loopback, so health checks must use that exact address and port.
+Windows resolves per-user folders through system APIs and ignores `LOCALAPPDATA` or `APPDATA` overrides in the environment, so `HIDSTATUS_HOME` is the supported way to give an instance its own identity, templates and logs. See [Development](../DEVELOPMENT.md#run-an-isolated-instance).

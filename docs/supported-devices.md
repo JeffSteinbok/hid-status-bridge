@@ -1,6 +1,6 @@
 # Supported devices
 
-These devices have bundled templates and have been verified against real hardware. For operating system support, see the [OS compatibility table](../README.md#operating-systems).
+These devices have bundled templates and have been verified against real hardware. Readings come from HID feature reports only, and a device is shared only after you select its `deviceId` in your settings. For operating system support, see the [OS compatibility table](../README.md#operating-systems).
 
 `hidstatus list` discovers any HID interface, but readings are decoded only for devices with a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently, so don't assume a match.
 

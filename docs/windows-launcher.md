@@ -1,7 +1,10 @@
 # Windows sign-in and recovery
 
-Use the Windows x64 ZIP containing `Manage-HidStatusBridge.ps1` and
-`hidstatus-background.exe`. The scheduled task runs under your interactive
+Use a Windows x64 release ZIP that contains `Manage-HidStatusBridge.ps1` and
+`hidstatus-background.exe`. Releases up to v0.1.1 don't include them. For a short
+ordered version of these steps, see [Install](../README.md#install),
+[Start at sign-in](../README.md#start-at-sign-in-and-recover-from-failures) and
+[Upgrade](../README.md#upgrade). The scheduled task runs under your interactive
 Windows account after sign-in. It stops at sign-out. A locked session can keep
 monitoring. Use [service hosting](reference.md#windows-service) with a separate
 administrator-controlled installation if monitoring before login is necessary.
@@ -27,6 +30,8 @@ private local NTFS folder writable only by trusted accounts. The default layout 
 2. Stage the verified ZIP. The helper checks the checksum again, runs the candidate's
    version and catalog checks and creates a new version directory. It refuses to
    overwrite an existing version. No task, listener or junction changes at this step.
+   Extracting the ZIP into `$root\versions\<version>` by hand, as in the README,
+   gives the same layout. Staging adds the second checksum and catalog check.
 
 ```powershell
 $manage = (Resolve-Path .\Manage-HidStatusBridge.ps1).Path
@@ -108,10 +113,14 @@ file is renamed beside the original with `.replaced-<time>`. It does not alter t
 
 - Task Scheduler runs the console-free host with limited privileges 30 seconds
   after login. It ignores duplicate starts, permits battery operation and has no
-  execution deadline. A repeating five-minute trigger starts a missing instance.
-  The repetition is the only restart mechanism that works after the bridge exits:
-  Task Scheduler's own retry setting did not restart a process that exited with
-  a non-zero code, including 70, when tested on Windows 11. Expect a restart
+  execution deadline. The logon trigger repeats every five minutes and a separate
+  time trigger also repeats every five minutes indefinitely. Together they start a
+  missing instance. The logon repetition alone did not re-arm after a manual start or
+  restart a killed bridge, which is why both exist. The repetition is the only restart
+  mechanism that works after the bridge exits: Task Scheduler's own retry setting did
+  not restart a process that exited with a non-zero code, including 70, when tested
+  on Windows 11. A task registered by an earlier helper has only the logon trigger.
+  Back it up, then unregister and register it again to add the time trigger. Expect a restart
   within five minutes after a crash, an exit or a stop. Disable the task before
   stopping it for maintenance, or the next repetition starts it again.
 - `serve --wait-for-address` waits up to two minutes for a specific network address.
@@ -153,6 +162,15 @@ and overrides if changed. Run `& $manage -Config $config -Activate $old -Expecte
 then enable, start and verify. For a failed first cutover from a portable version,
 leave the task disabled and restore the original launch method and configuration.
 Keep identity records intact. Never recursively clean through a junction.
+
+Each switch leaves the old link as `$root\.previous-<guid>`. After the new version
+has survived a sign-in, remove only the link itself. `Remove-Item -Recurse` could
+follow it into a real version folder.
+
+```powershell
+Get-ChildItem $root -Force -Directory -Filter '.previous-*' |
+    Where-Object LinkType -eq Junction | ForEach-Object { [IO.Directory]::Delete($_.FullName, $false) }
+```
 
 ## Portable shortcut alternative
 
