@@ -4,7 +4,8 @@ $temp = [IO.Directory]::CreateTempSubdirectory('Bridge upgrade ')
 $root = Join-Path $temp.FullName 'local install'
 $config = Join-Path $root 'config\private settings.json'
 $manage = "$PSScriptRoot\..\scripts\Manage-HidStatusBridge.ps1"
-$settings = @{ Root = $root; Config = $config }
+# Never share the default task name, or a machine with a real bridge task would block activation.
+$settings = @{ Root = $root; Config = $config; TaskName = 'HidStatusBridge-PackageTest' }
 function Assert-Rejection([scriptblock]$Action, $Pattern) {
     try { & $Action } catch { if ($_.Exception.Message -match $Pattern) { return }; throw }
     throw "Expected rejection matching $Pattern"
@@ -27,6 +28,13 @@ try {
         $manage = "$root\versions\$version\Manage-HidStatusBridge.ps1"
     }
     & "$PSScriptRoot\Launcher.ps1" "$root\versions\1.2.4\StartHidStatusBridge.vbs"
+    # A relative HIDSTATUS_HOME must fail cleanly, without an unhandled exception or stack trace.
+    $env:HIDSTATUS_HOME = 'relative'
+    try { $failure = & "$root\versions\1.2.4\hidstatus.exe" validate 2>&1 | Out-String; $code = $LASTEXITCODE }
+    finally { Remove-Item Env:HIDSTATUS_HOME }
+    if ($code -ne 1 -or $failure -notmatch 'must be an absolute path' -or $failure -match 'Unhandled|   at ') {
+        throw "Relative HIDSTATUS_HOME was not handled: $failure"
+    }
     & $manage @settings -Activate 1.2.3 -ExpectedCurrent none
     Assert-Rejection { & $manage @settings -Activate 1.2.4 -ExpectedCurrent none } 'first install'
     & $manage @settings -Activate 1.2.4 -ExpectedCurrent 1.2.3
@@ -53,8 +61,9 @@ try {
         throw 'Rollback or preservation failed'
     }
     # A test task name must be accepted for the preview and a production-like lookalike must not.
-    & $manage @settings -TaskName 'HidStatusBridge-Test' | Out-Null
-    Assert-Rejection { & $manage @settings -TaskName 'Other' } 'TaskName'
+    & $manage @settings | Out-Null
+    $lookalike = @{ Root = $root; Config = $config; TaskName = 'Other' }
+    Assert-Rejection { & $manage @lookalike } 'TaskName'
 
     # Backups copy launchers and every setting file, record the prior version and are never overwritten.
     $launcher = "$temp\old startup\Old Launcher.vbs"
