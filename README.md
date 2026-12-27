@@ -4,7 +4,7 @@
 
 **Read USB HID status from a local REST endpoint.** Connect a UPS to a Windows machine, run `hidstatus serve`, and poll `/status` for battery charge, runtime, voltage and measured power. No vendor service or cloud account required.
 
-[Quickstart](#quickstart) · [Device templates](templates) · [Configuration](docs/reference.md) · [Report a model](https://github.com/JeffSteinbok/hid-status-bridge/issues/new/choose) · [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases)
+[Quickstart](#quickstart) · [Compatibility](#compatibility) · [Device templates](templates) · [Configuration](docs/reference.md) · [Report a model](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) · [Releases](https://github.com/JeffSteinbok/hid-status-bridge/releases)
 
 ```text
 USB device  ->  Windows HID adapter  ->  JSON template  ->  GET /status
@@ -54,14 +54,27 @@ An empty array means no interface matched a template. Check `/devices` and follo
 
 ## Compatibility
 
-| Device or platform | Status |
-| --- | --- |
-| [CyberPower CP1500PFCLCDa](templates/cyberpower-cp1500pfclcda.json) | **First verified device** · `0x0764:0x0601` · Power Device page `0x84` |
-| Windows | HID enumeration, read-only feature reports, console and service hosting |
-| macOS | Adapter stub only; no device access yet |
-| Linux | Offline validation and shared tests only |
+### Operating systems
 
-USB IDs can be shared across models. Compare readings with the device display before relying on them. **If another model works, [please report it](https://github.com/JeffSteinbok/hid-status-bridge/issues/new/choose)** with the model name and sanitized evidence. This is a monitor, not a UPS shutdown controller.
+| OS | Live HID access |
+| --- | --- |
+| Windows | Native Windows HID supports discovery and read-only feature reports. Run in the console or as a Windows service. |
+| macOS | [Planned (#3)](https://github.com/JeffSteinbok/hid-status-bridge/issues/3). The adapter is a stub. |
+| Linux | No HID adapter. Offline template validation and shared tests work. |
+
+[CI](.github/workflows/ci.yml) builds, runs tests and validates templates on all three systems without physical devices.
+
+### Verified devices
+
+| Model | USB VID:PID | HID usage page | Tested on | Verified readings |
+| --- | --- | --- | --- | --- |
+| CyberPower CP1500PFCLCDa ([template](templates/cyberpower-cp1500pfclcda.json)) | `0x0764:0x0601` | Power Device `0x84` (132) | Windows | Battery charge, runtime, AC and battery flags, input/output voltage, load, nominal watts and measured output watts |
+
+`hidstatus list` discovers interfaces even without a template. The bridge selects a template by VID, PID and usage page. Other models can share those IDs and encode readings differently. Verify the [mapped readings](docs/mapping.md#cyberpower-cp1500pfclcda) against your device display before relying on them.
+
+For another model, [request support or report a match](https://github.com/JeffSteinbok/hid-status-bridge/issues/new?template=model.yml) and follow the [contribution instructions](CONTRIBUTING.md) for sharing sanitized evidence.
+
+HidStatusBridge monitors status only. It cannot shut down a UPS.
 
 ## Configuration
 
