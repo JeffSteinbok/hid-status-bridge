@@ -8,7 +8,11 @@ public static class Documents
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static string Bundled(string folder) => Path.Combine(AppContext.BaseDirectory, folder);
-    public static string User(string folder) => Path.Combine(
+    // HIDSTATUS_HOME (absolute) relocates per-user logs, templates and identity for isolated instances.
+    public static string? Home => Environment.GetEnvironmentVariable("HIDSTATUS_HOME") is { Length: > 0 } home
+        ? (Path.IsPathRooted(home) ? home : throw new InvalidDataException("HIDSTATUS_HOME must be an absolute path."))
+        : null;
+    public static string User(string folder) => Home is { } home ? Path.Combine(home, folder) : Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "HidStatusBridge", folder);
 

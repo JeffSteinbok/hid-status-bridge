@@ -6,7 +6,7 @@ public record DeviceChoice(int InterfaceIndex, string Vendor, string Model, stri
 
 public static class DeviceSelection
 {
-    internal static string Profile => Path.Combine(
+    internal static string Profile => Documents.Home is { } home ? Path.Combine(home, "identity") : Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HidStatusBridge", "identity");
 
     // Local CLI only. Never serialize the interface or its private identity inputs.
